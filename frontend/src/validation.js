@@ -1,5 +1,5 @@
 import Ajv from 'ajv';
-import schema from './assessment.schema.json';
+import schema from '../../backend/src/schemas/assessment.schema.json';
 
 const ajv = new Ajv({ allErrors: true });
 const validate = ajv.compile(schema);

@@ -1,0 +1,19 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model AssessmentDraft {
+  id        String   @id @default(uuid()) @db.Uuid
+  subject   String
+  grade     String
+  topic     String
+  marks     Int
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("assessment_drafts")
+}

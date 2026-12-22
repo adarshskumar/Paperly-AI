@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { validateAssessment } from './validation.js';
+import { apiRequest, saveDraft } from './api.js';
 
 const fields = [
   { name: 'subject', label: 'Subject', placeholder: 'e.g. Science' },
@@ -7,20 +8,39 @@ const fields = [
   { name: 'topic', label: 'Topic', placeholder: 'e.g. Photosynthesis' },
   { name: 'marks', label: 'Total marks', placeholder: 'e.g. 40', type: 'number' }
 ];
+const emptyForm = { subject: '', grade: '', topic: '', marks: '' };
 
 export default function App() {
-  const [form, setForm] = useState({ subject: '', grade: '', topic: '', marks: '' });
+  const [form, setForm] = useState(emptyForm);
   const [errors, setErrors] = useState({});
-  const [preview, setPreview] = useState(null);
+  const [drafts, setDrafts] = useState([]);
+  const [draftId, setDraftId] = useState(null);
+  const [message, setMessage] = useState('');
+  const [requestError, setRequestError] = useState('');
+  const [listError, setListError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function refreshDrafts() {
+    try {
+      const data = await apiRequest('/assessments');
+      setDrafts(data.drafts);
+      setListError('');
+    } catch {
+      setListError('Could not load drafts. Check the API and database connection.');
+    }
+  }
+
+  useEffect(() => { void refreshDrafts(); }, []);
 
   function updateField(event) {
     const { name, value } = event.target;
     setForm(current => ({ ...current, [name]: value }));
     setErrors(current => ({ ...current, [name]: undefined }));
-    setPreview(null);
+    setMessage('');
+    setRequestError('');
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     const assessment = {
       subject: form.subject.trim(),
@@ -30,42 +50,87 @@ export default function App() {
     };
     const nextErrors = validateAssessment(assessment);
     setErrors(nextErrors);
-    setPreview(Object.keys(nextErrors).length ? null : assessment);
+    setMessage('');
+    setRequestError('');
+    if (Object.keys(nextErrors).length) return;
+
+    setBusy(true);
+    try {
+      const { draft } = await saveDraft(assessment, draftId);
+      setDraftId(draft.id);
+      setMessage('Draft saved.');
+      await refreshDrafts();
+    } catch (error) {
+      setRequestError(error.message || 'Could not save the draft.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function openDraft(id) {
+    setBusy(true);
+    setRequestError('');
+    setMessage('');
+    try {
+      const { draft } = await apiRequest('/assessments/' + id);
+      setForm({ subject: draft.subject, grade: draft.grade, topic: draft.topic, marks: String(draft.marks) });
+      setDraftId(draft.id);
+      setErrors({});
+      setMessage('Draft opened.');
+    } catch (error) {
+      setRequestError(error.message || 'Could not open the draft.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function newDraft() {
+    setForm(emptyForm);
+    setDraftId(null);
+    setErrors({});
+    setMessage('');
+    setRequestError('');
   }
 
   return (
     <main className="workspace">
       <header>
-        <p className="eyebrow">TEACHER WORKSPACE</p>
-        <h1>Create an assessment</h1>
-        <p className="intro">Start with the essentials for your question paper.</p>
+        <p className="eyebrow">PAPERLY AI</p>
+        <h1>{draftId ? 'Edit assessment draft' : 'Create an assessment'}</h1>
+        <p className="intro">Save the essentials for your question paper.</p>
       </header>
       <form onSubmit={handleSubmit} noValidate>
         {fields.map(({ name, label, placeholder, type = 'text' }) => (
           <div className="field" key={name}>
             <label htmlFor={name}>{label}</label>
             <input id={name} name={name} type={type} placeholder={placeholder}
-              value={form[name]} onChange={updateField}
+              value={form[name]} onChange={updateField} disabled={busy}
               aria-invalid={Boolean(errors[name])}
               aria-describedby={errors[name] ? name + '-error' : undefined}
               {...(type === 'number' ? { min: 1, max: 1000, step: 1 } : {})} />
             {errors[name] && <span className="error" id={name + '-error'}>{errors[name]}</span>}
           </div>
         ))}
-        <button type="submit">Preview assessment</button>
+        <button type="submit" disabled={busy}>{busy ? 'Working…' : draftId ? 'Update draft' : 'Save draft'}</button>
+        {message && <p role="status">{message}</p>}
+        {requestError && <p className="error" role="alert">{requestError}</p>}
       </form>
-      {preview && (
-        <section className="preview" aria-live="polite">
-          <h2>Assessment preview</h2>
-          <dl>
-            {fields.map(({ name, label }) => (
-              <React.Fragment key={name}>
-                <dt>{label}</dt><dd>{preview[name]}</dd>
-              </React.Fragment>
-            ))}
-          </dl>
-        </section>
-      )}
+      <section className="preview">
+        <h2>Saved drafts</h2>
+        <button type="button" disabled={busy} onClick={newDraft}>New draft</button>
+        {listError && <p className="error" role="alert">{listError}</p>}
+        <button type="button" disabled={busy} onClick={refreshDrafts}>Refresh list</button>
+        {!listError && drafts.length === 0 && <p>No drafts saved yet.</p>}
+        <ul>
+          {drafts.map(draft => (
+            <li key={draft.id}>
+              <button type="button" disabled={busy} onClick={() => openDraft(draft.id)}>
+                {draft.subject} · {draft.grade} · {draft.topic}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
     </main>
   );
 }

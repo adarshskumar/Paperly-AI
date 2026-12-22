@@ -1,0 +1,18 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: paperly
+      POSTGRES_PASSWORD: paperly
+      POSTGRES_DB: paperly
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - paperly_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U paperly -d paperly"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+volumes:
+  paperly_data:

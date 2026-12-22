@@ -1,6 +1,55 @@
 # PaperlyAI
 
-- frontend: React + Vite assessment form with JSON Schema validation.
-- backend: Reserved for the future API.
+React and Vite frontend, Express API, Prisma ORM and PostgreSQL storage.
 
-Run the frontend from its directory with npm install, then npm run dev.
+## Local setup
+
+Use Node.js 22.12 or later. Create a PostgreSQL database named paperlyai, or use your own database name. Set DATABASE_URL in backend/.env to your local connection string. The example file shows the format.
+
+From the backend directory, install dependencies and prepare the database.
+
+~~~sh
+npm install
+npm run db:generate
+npm run db:migrate
+npm run db:seed
+npm run dev
+~~~
+
+The seed creates the example assessment once. Running it again keeps the existing example record.
+
+In a second terminal, from the frontend directory, run
+
+~~~sh
+npm install
+npm run dev
+~~~
+
+Open the URL printed by Vite. Express listens on port 3001 by default. Vite forwards /api requests to Express.
+
+## Code map
+
+- frontend/src/App.jsx manages the form and draft list.
+- frontend/src/api.js sends API requests.
+- frontend/src/validation.js validates form data using the shared JSON Schema.
+- backend/src/schemas/assessment.schema.json defines the assessment input rules.
+- backend/src/app.js defines Express routes and validates requests.
+- backend/src/db/prisma.js connects Prisma Client to PostgreSQL.
+- backend/src/db/drafts.js creates, reads and updates drafts through Prisma.
+- backend/prisma/schema.prisma defines the database model.
+- backend/prisma/migrations contains the SQL migration history.
+- backend/prisma/seed.js creates the example assessment.
+
+## API
+
+- POST /api/assessments creates a draft.
+- GET /api/assessments lists drafts.
+- GET /api/assessments/:id opens a draft.
+- PUT /api/assessments/:id updates a draft.
+- POST /api/assessments/preview validates input without saving it.
+
+Drafts require subject, grade, topic and integer marks from 1 to 1000. All users currently share the same draft list.
+
+## Browse the database
+
+From backend, run npm run db:studio to open Prisma Studio.
