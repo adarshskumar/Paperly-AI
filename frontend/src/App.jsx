@@ -11,7 +11,8 @@ const fields = [
 const emptyForm = { subject: '', grade: '', topic: '', marks: '' };
 
 export default function App() {
-  const [form, setForm] = useState(emptyForm);
+  // handle assessment form, saved drafts and user interactions
+  const [form, setForm] = useState(emptyForm); // form -- holds the current input values. setForm updates them
   const [errors, setErrors] = useState({});
   const [drafts, setDrafts] = useState([]);
   const [draftId, setDraftId] = useState(null);
@@ -20,6 +21,7 @@ export default function App() {
   const [listError, setListError] = useState('');
   const [busy, setBusy] = useState(false);
 
+  // 	Fetches saved drafts
   async function refreshDrafts() {
     try {
       const data = await apiRequest('/assessments');
@@ -32,6 +34,7 @@ export default function App() {
 
   useEffect(() => { void refreshDrafts(); }, []);
 
+  // 	Updates input state
   function updateField(event) {
     const { name, value } = event.target;
     setForm(current => ({ ...current, [name]: value }));
@@ -40,6 +43,7 @@ export default function App() {
     setRequestError('');
   }
 
+  // Validates and saves the form
   async function handleSubmit(event) {
     event.preventDefault();
     const assessment = {
@@ -56,7 +60,7 @@ export default function App() {
 
     setBusy(true);
     try {
-      const { draft } = await saveDraft(assessment, draftId);
+      const { draft } = await saveDraft(assessment, draftId); // calls API helper to save the assessment
       setDraftId(draft.id);
       setMessage('Draft saved.');
       await refreshDrafts();
@@ -67,6 +71,7 @@ export default function App() {
     }
   }
 
+  // 	Loads a selected draft into the form
   async function openDraft(id) {
     setBusy(true);
     setRequestError('');
@@ -84,6 +89,7 @@ export default function App() {
     }
   }
 
+  // Clears the form
   function newDraft() {
     setForm(emptyForm);
     setDraftId(null);

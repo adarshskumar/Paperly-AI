@@ -1,10 +1,12 @@
 import { prisma } from './prisma.js';
 
-export function createDraft({ subject, grade, topic, marks }) {
+// This file contains database operations
+
+export function createDraft({ subject, grade, topic, marks }) { // Creates a database record -- save it through prisma
   return prisma.assessmentDraft.create({ data: { subject, grade, topic, marks } });
 }
 
-export function listDrafts() {
+export function listDrafts() { // Returns drafts with the most recently updated first
   return prisma.assessmentDraft.findMany({ orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }] });
 }
 

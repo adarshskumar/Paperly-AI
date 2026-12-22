@@ -1,3 +1,4 @@
+// sends requests to Express
 export async function apiRequest(path, options = {}) {
   const response = await fetch('/api' + path, {
     ...options,
@@ -8,6 +9,7 @@ export async function apiRequest(path, options = {}) {
   return data;
 }
 
+// 2 things happens here: Creating a draft When there is no ID and Updating a draft when an ID exists
 export function saveDraft(assessment, id) {
   return apiRequest('/assessments' + (id ? '/' + id : ''), {
     method: id ? 'PUT' : 'POST',

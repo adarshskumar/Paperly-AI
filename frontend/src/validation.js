@@ -4,6 +4,7 @@ import schema from '../../backend/src/schemas/assessment.schema.json';
 const ajv = new Ajv({ allErrors: true });
 const validate = ajv.compile(schema);
 
+// checks the form against JSON schema
 export function validateAssessment(assessment) {
   if (validate(assessment)) return {};
   const errors = {};

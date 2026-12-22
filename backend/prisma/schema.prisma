@@ -1,3 +1,5 @@
+// this file defines how Prisma sees your database. Prisma calls the model AssessmentDraft. PostgreSQL calls the table assessment_drafts.
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -15,5 +17,5 @@ model AssessmentDraft {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  @@map("assessment_drafts")
+  @@map("assessment_drafts") 	// Maps the model to a database table
 }
