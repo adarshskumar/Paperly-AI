@@ -1,24 +1,34 @@
 import { prisma } from './prisma.js';
-import { GenerationError } from '../services/gemini.js';
 
-// 	Saves papers and questions
-export async function savePaper(draft, questions, model, replacePaperId) {
+export class PaperError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+const withQuestions = { questions: { orderBy: { position: 'asc' } } };
+const conflict = () => new PaperError(409, 'This paper changed. Reopen the assessment to load the latest version.');
+
+export async function savePaper(draft, questions, model, replacePaperId, replaceRevision) {
   return prisma.$transaction(async tx => {
-    // Lock the draft while checking that its details still match the request.
     const locked = await tx.assessmentDraft.updateMany({
       where: { id: draft.id, updatedAt: draft.updatedAt },
       data: { updatedAt: draft.updatedAt }
     });
-    if (!locked.count) throw new GenerationError(409, 'The assessment changed. Reopen it and generate again.');
+    if (!locked.count) throw conflict();
 
     const existing = await tx.questionPaper.findUnique({ where: { assessmentId: draft.id } });
-    if (existing && existing.id !== replacePaperId) {
-      throw new GenerationError(409, 'A paper already exists. Reopen the assessment before replacing it.');
+    if (existing) {
+      if (existing.id !== replacePaperId || existing.revision !== replaceRevision) throw conflict();
+      // The conditional delete also detects an edit committed after the read.
+      const deleted = await tx.questionPaper.deleteMany({
+        where: { id: existing.id, revision: replaceRevision }
+      });
+      if (!deleted.count) throw conflict();
+    } else if (replacePaperId) {
+      throw conflict();
     }
-    if (replacePaperId && existing?.id !== replacePaperId) {
-      throw new GenerationError(409, 'The paper changed. Reopen the assessment.');
-    }
-    if (existing) await tx.questionPaper.delete({ where: { id: existing.id } });
 
     return tx.questionPaper.create({
       data: {
@@ -27,7 +37,28 @@ export async function savePaper(draft, questions, model, replacePaperId) {
         model,
         questions: { create: questions.map((question, index) => ({ ...question, position: index + 1 })) }
       },
-      include: { questions: { orderBy: { position: 'asc' } } }
+      include: withQuestions
     });
+  });
+}
+
+export async function updatePaper(assessmentId, paperId, revision, questions) {
+  return prisma.$transaction(async tx => {
+    const draft = await tx.assessmentDraft.findUnique({ where: { id: assessmentId } });
+    if (!draft) throw new PaperError(404, 'Assessment not found.');
+    const paper = await tx.questionPaper.findFirst({ where: { id: paperId, assessmentId } });
+    if (!paper) throw new PaperError(404, 'Paper not found for this assessment.');
+
+    const updated = await tx.questionPaper.updateMany({
+      where: { id: paperId, assessmentId, revision },
+      data: { revision: { increment: 1 } }
+    });
+    if (!updated.count) throw conflict();
+
+    await tx.question.deleteMany({ where: { paperId } });
+    await tx.question.createMany({
+      data: questions.map((question, index) => ({ ...question, paperId, position: index + 1 }))
+    });
+    return tx.questionPaper.findUnique({ where: { id: paperId }, include: withQuestions });
   });
 }

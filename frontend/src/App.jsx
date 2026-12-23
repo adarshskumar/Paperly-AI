@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { validateAssessment } from './validation.js';
-import { apiRequest, saveDraft, generatePaper } from './api.js';
+import { apiRequest, saveDraft, generatePaper, savePaperEdits } from './api.js';
 import QuestionPaper from './components/QuestionPaper.jsx';
 
 const fields = [
@@ -22,6 +22,7 @@ export default function App() {
   const [listError, setListError] = useState('');
   const [busy, setBusy] = useState(false);
   const [paper, setPaper] = useState(null);
+  const [paperDirty, setPaperDirty] = useState(false);
   const [dirty, setDirty] = useState(true);
 
   // 	Fetches saved drafts
@@ -36,6 +37,29 @@ export default function App() {
   }
 
   useEffect(() => { void refreshDrafts(); }, []);
+
+  useEffect(() => {
+    if (!paperDirty) return;
+    function warn(event) { event.preventDefault(); event.returnValue = ''; }
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [paperDirty]);
+
+  function canDiscardPaper() {
+    return !paperDirty || window.confirm('Discard unsaved question edits?');
+  }
+
+  async function saveQuestionEdits(paperId, revision, questions) {
+    setBusy(true);
+    try {
+      const result = await savePaperEdits(draftId, paperId, revision, questions);
+      setPaper(result.paper);
+      setPaperDirty(false);
+      setMessage('Question paper saved.');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   // 	Updates input state
   function updateField(event) {
@@ -78,6 +102,7 @@ export default function App() {
 
   // 	Loads a selected draft into the form
   async function openDraft(id) {
+    if (!canDiscardPaper()) return;
     setBusy(true);
     setRequestError('');
     setMessage('');
@@ -86,6 +111,7 @@ export default function App() {
       setForm({ subject: draft.subject, grade: draft.grade, topic: draft.topic, marks: String(draft.marks) });
       setDraftId(draft.id);
       setPaper(draft.paper);
+      setPaperDirty(false);
       setDirty(false);
       setErrors({});
       setMessage('Draft opened.');
@@ -98,13 +124,16 @@ export default function App() {
 
   async function handleGenerate() {
     if (!draftId || dirty || busy) return;
-    if (paper && !window.confirm('Replace the existing question paper?')) return;
+    if (paper && !window.confirm(paperDirty
+      ? 'Replace the paper and discard unsaved question edits?'
+      : 'Replace the existing question paper?')) return;
     setBusy(true);
     setMessage('');
     setRequestError('');
     try {
-      const result = await generatePaper(draftId, paper?.id);
+      const result = await generatePaper(draftId, paper?.id, paper?.revision);
       setPaper(result.paper);
+      setPaperDirty(false);
       setMessage('Question paper generated and saved.');
     } catch (error) {
       setRequestError(error.message || 'Could not generate the paper.');
@@ -115,6 +144,8 @@ export default function App() {
 
   // Clears the form
   function newDraft() {
+    if (!canDiscardPaper()) return;
+    setPaperDirty(false);
     setForm(emptyForm);
     setDraftId(null);
     setPaper(null);
@@ -155,7 +186,8 @@ export default function App() {
           {dirty && <p>Save your changes before generating.</p>}
         </section>
       )}
-      {paper && <QuestionPaper key={paper.id} paper={paper} draft={form} />}
+      {paper && <QuestionPaper key={paper.id + ':' + paper.revision} paper={paper} draft={form}
+        busy={busy} onDirtyChange={setPaperDirty} onSave={saveQuestionEdits} />}
       <section className="preview">
         <h2>Saved drafts</h2>
         <button type="button" disabled={busy} onClick={newDraft}>New draft</button>

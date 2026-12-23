@@ -40,6 +40,7 @@ model QuestionPaper {
   assessment   AssessmentDraft @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
   source       Json
   model        String
+  revision     Int             @default(1)
   generatedAt  DateTime        @default(now()) @map("generated_at") @db.Timestamptz(6)
   questions    Question[]
 

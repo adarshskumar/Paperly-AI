@@ -17,9 +17,16 @@ export function saveDraft(assessment, id) {
   });
 }
 
-export function generatePaper(id, replacePaperId) {
+export function generatePaper(id, replacePaperId, replaceRevision) {
   return apiRequest('/assessments/' + id + '/generate', {
     method: 'POST',
-    body: JSON.stringify({ replacePaperId })
+    body: JSON.stringify({ replacePaperId, replaceRevision })
+  });
+}
+
+export function savePaperEdits(assessmentId, paperId, revision, questions) {
+  return apiRequest('/assessments/' + assessmentId + '/paper', {
+    method: 'PUT',
+    body: JSON.stringify({ paperId, revision, questions })
   });
 }

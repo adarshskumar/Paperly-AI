@@ -53,3 +53,20 @@ dd { margin: 0; }
 .questions > li { margin-bottom: 1.25rem; }
 .questions p { margin-bottom: .35rem; }
 button:disabled { opacity: .6; cursor: default; }
+.workspace:has(.paper-editor) { width: min(100% - 2rem, 760px); }
+.paper-editor fieldset { border: 0; padding: 0; margin: 1rem 0 0; min-width: 0; }
+.question-editor { display: grid; gap: .7rem; border: 1px solid #d5e2df; border-radius: 10px; padding: 1rem; margin-bottom: 1rem; }
+.question-editor h3 { margin: 0; }
+.question-editor label { display: grid; gap: .25rem; }
+textarea, select {
+  width: 100%;
+  padding: .65rem;
+  border: 1px solid #a9bdb7;
+  border-radius: 8px;
+  font: inherit;
+  color: inherit;
+  background: white;
+}
+textarea { min-height: 5rem; resize: vertical; }
+.editor-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .5rem; }
+.editor-actions button { width: auto; flex: 1; }

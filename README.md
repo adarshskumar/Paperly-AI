@@ -70,3 +70,16 @@ Generation runs during the HTTP request. The current checks cover format, duplic
 - backend/src/db/papers.js saves the paper and questions in a transaction.
 - backend/prisma/schema.prisma defines the paper and question models.
 - frontend/src/components/QuestionPaper.jsx displays questions and answers.
+
+## Edit a question paper
+
+Open a saved assessment with a generated paper. Edit questions, options, answers and marks, or add, remove and reorder questions. Save changes when the marks match the original paper total. Discard changes restores the last saved version.
+
+The editor sends PUT /api/assessments/:id/paper with paperId, revision and the ordered questions. A conflicting revision returns HTTP 409. Reopen the assessment to load the latest version after preserving any local edits you want to keep.
+
+Apply the revision migration and regenerate Prisma Client after updating the project.
+
+~~~sh
+npm run db:migrate
+npm run db:generate
+~~~

@@ -1,0 +1,1 @@
+ALTER TABLE "question_papers" ADD COLUMN "revision" INTEGER NOT NULL DEFAULT 1;
