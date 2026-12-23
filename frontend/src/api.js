@@ -16,3 +16,10 @@ export function saveDraft(assessment, id) {
     body: JSON.stringify(assessment)
   });
 }
+
+export function generatePaper(id, replacePaperId) {
+  return apiRequest('/assessments/' + id + '/generate', {
+    method: 'POST',
+    body: JSON.stringify({ replacePaperId })
+  });
+}

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { validateAssessment } from './validation.js';
-import { apiRequest, saveDraft } from './api.js';
+import { apiRequest, saveDraft, generatePaper } from './api.js';
+import QuestionPaper from './components/QuestionPaper.jsx';
 
 const fields = [
   { name: 'subject', label: 'Subject', placeholder: 'e.g. Science' },
@@ -20,6 +21,8 @@ export default function App() {
   const [requestError, setRequestError] = useState('');
   const [listError, setListError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [paper, setPaper] = useState(null);
+  const [dirty, setDirty] = useState(true);
 
   // 	Fetches saved drafts
   async function refreshDrafts() {
@@ -41,6 +44,7 @@ export default function App() {
     setErrors(current => ({ ...current, [name]: undefined }));
     setMessage('');
     setRequestError('');
+    setDirty(true);
   }
 
   // Validates and saves the form
@@ -62,6 +66,7 @@ export default function App() {
     try {
       const { draft } = await saveDraft(assessment, draftId); // calls API helper to save the assessment
       setDraftId(draft.id);
+      setDirty(false);
       setMessage('Draft saved.');
       await refreshDrafts();
     } catch (error) {
@@ -80,6 +85,8 @@ export default function App() {
       const { draft } = await apiRequest('/assessments/' + id);
       setForm({ subject: draft.subject, grade: draft.grade, topic: draft.topic, marks: String(draft.marks) });
       setDraftId(draft.id);
+      setPaper(draft.paper);
+      setDirty(false);
       setErrors({});
       setMessage('Draft opened.');
     } catch (error) {
@@ -89,10 +96,29 @@ export default function App() {
     }
   }
 
+  async function handleGenerate() {
+    if (!draftId || dirty || busy) return;
+    if (paper && !window.confirm('Replace the existing question paper?')) return;
+    setBusy(true);
+    setMessage('');
+    setRequestError('');
+    try {
+      const result = await generatePaper(draftId, paper?.id);
+      setPaper(result.paper);
+      setMessage('Question paper generated and saved.');
+    } catch (error) {
+      setRequestError(error.message || 'Could not generate the paper.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   // Clears the form
   function newDraft() {
     setForm(emptyForm);
     setDraftId(null);
+    setPaper(null);
+    setDirty(true);
     setErrors({});
     setMessage('');
     setRequestError('');
@@ -121,6 +147,15 @@ export default function App() {
         {message && <p role="status">{message}</p>}
         {requestError && <p className="error" role="alert">{requestError}</p>}
       </form>
+      {draftId && (
+        <section className="preview">
+          <button type="button" disabled={busy || dirty} onClick={handleGenerate}>
+            {paper ? 'Regenerate questions' : 'Generate questions'}
+          </button>
+          {dirty && <p>Save your changes before generating.</p>}
+        </section>
+      )}
+      {paper && <QuestionPaper key={paper.id} paper={paper} draft={form} />}
       <section className="preview">
         <h2>Saved drafts</h2>
         <button type="button" disabled={busy} onClick={newDraft}>New draft</button>

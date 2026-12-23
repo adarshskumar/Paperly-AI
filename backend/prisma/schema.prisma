@@ -17,5 +17,47 @@ model AssessmentDraft {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
+  paper     QuestionPaper?
+
   @@map("assessment_drafts") 	// Maps the model to a database table
+}
+
+enum QuestionType {
+  MCQ
+  SHORT_ANSWER
+  LONG_ANSWER
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+model QuestionPaper {
+  id           String          @id @default(uuid()) @db.Uuid
+  assessmentId String          @unique @map("assessment_id") @db.Uuid
+  assessment   AssessmentDraft @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  source       Json
+  model        String
+  generatedAt  DateTime        @default(now()) @map("generated_at") @db.Timestamptz(6)
+  questions    Question[]
+
+  @@map("question_papers")
+}
+
+model Question {
+  id         String       @id @default(uuid()) @db.Uuid
+  paperId    String       @map("paper_id") @db.Uuid
+  paper      QuestionPaper @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  position   Int
+  question   String
+  type       QuestionType
+  difficulty Difficulty
+  marks      Int
+  answer     String
+  options    String[]
+
+  @@unique([paperId, position])
+  @@map("questions")
 }

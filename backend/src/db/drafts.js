@@ -11,7 +11,10 @@ export function listDrafts() { // Returns drafts with the most recently updated 
 }
 
 export function getDraft(id) {
-  return prisma.assessmentDraft.findUnique({ where: { id } });
+  return prisma.assessmentDraft.findUnique({
+    where: { id },
+    include: { paper: { include: { questions: { orderBy: { position: 'asc' } } } } }
+  });
 }
 
 export async function updateDraft(id, { subject, grade, topic, marks }) {

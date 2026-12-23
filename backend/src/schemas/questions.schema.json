@@ -1,0 +1,25 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["questions"],
+  "properties": {
+    "questions": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 30,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["question", "type", "difficulty", "marks", "answer", "options"],
+        "properties": {
+          "question": { "type": "string" },
+          "type": { "type": "string", "enum": ["MCQ", "SHORT_ANSWER", "LONG_ANSWER"] },
+          "difficulty": { "type": "string", "enum": ["EASY", "MEDIUM", "HARD"] },
+          "marks": { "type": "integer" },
+          "answer": { "type": "string" },
+          "options": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    }
+  }
+}

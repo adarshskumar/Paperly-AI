@@ -53,3 +53,20 @@ Drafts require subject, grade, topic and integer marks from 1 to 1000. All users
 ## Browse the database
 
 From backend, run npm run db:studio to open Prisma Studio.
+
+## Generate a question paper
+
+Add your Gemini API key as GEMINI_API_KEY in backend/.env. GEMINI_MODEL can override the default model. Create a key in Google AI Studio, then restart the backend.
+
+Save an assessment in the frontend and select Generate questions. The API sends the saved subject, grade, topic and marks to Gemini, validates the returned questions, and saves the paper in PostgreSQL. Open a saved draft to see its paper and toggle answers. Regenerating replaces the previous paper after confirmation.
+
+Generation runs during the HTTP request. The current checks cover format, duplicate question text, multiple choice options and total marks. Teachers should review the accuracy and suitability of generated questions.
+
+## Generation code
+
+- backend/src/services/gemini.js calls Gemini with a JSON response schema.
+- backend/src/schemas/questions.schema.json describes the generated format.
+- backend/src/services/questionValidation.js checks the output before saving.
+- backend/src/db/papers.js saves the paper and questions in a transaction.
+- backend/prisma/schema.prisma defines the paper and question models.
+- frontend/src/components/QuestionPaper.jsx displays questions and answers.

@@ -48,3 +48,8 @@ dt { font-weight: 600; }
 dd { margin: 0; }
 
 .error { color: #a12424; font-size: .875rem; }
+.answer-toggle { display: flex; align-items: center; gap: .5rem; }
+.answer-toggle input { width: auto; }
+.questions > li { margin-bottom: 1.25rem; }
+.questions p { margin-bottom: .35rem; }
+button:disabled { opacity: .6; cursor: default; }
