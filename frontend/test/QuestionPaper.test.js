@@ -10,7 +10,7 @@ test('editor keeps changes after a failed save and toggles answers', async () =>
   Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, configurable: true });
   globalThis.HTMLElement = dom.window.HTMLElement;
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  const vite = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true }, appType: 'custom' });
+  const vite = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
   try {
     const React = await import('react');
     const { render, fireEvent, waitFor, cleanup } = await import('@testing-library/react');

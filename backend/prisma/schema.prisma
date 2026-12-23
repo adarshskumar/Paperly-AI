@@ -18,6 +18,7 @@ model AssessmentDraft {
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   paper     QuestionPaper?
+  generationJobs GenerationJob[]
 
   @@map("assessment_drafts") 	// Maps the model to a database table
 }
@@ -61,4 +62,34 @@ model Question {
 
   @@unique([paperId, position])
   @@map("questions")
+}
+
+enum GenerationStatus {
+  QUEUED
+  RUNNING
+  RETRYING
+  COMPLETED
+  FAILED
+}
+
+model GenerationJob {
+  id                   String           @id @default(uuid()) @db.Uuid
+  assessmentId         String           @map("assessment_id") @db.Uuid
+  assessment           AssessmentDraft  @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  queueName            String           @default("paperly-generation") @map("queue_name")
+  status               GenerationStatus @default(QUEUED)
+  stage                String           @default("waiting")
+  attempts             Int              @default(0)
+  source               Json
+  draftUpdatedAt       DateTime         @map("draft_updated_at") @db.Timestamptz(6)
+  expectedPaperId      String?          @map("expected_paper_id") @db.Uuid
+  expectedRevision     Int?             @map("expected_revision")
+  resultPaperId        String?          @map("result_paper_id") @db.Uuid
+  attemptToken         String?          @map("attempt_token") @db.Uuid
+  message              String?
+  createdAt            DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([assessmentId, createdAt])
+  @@map("generation_jobs")
 }

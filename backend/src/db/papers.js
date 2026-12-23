@@ -1,6 +1,7 @@
 import { prisma } from './prisma.js';
 
 export class PaperError extends Error {
+  // Attach the HTTP status used when reporting a paper error.
   constructor(status, message) {
     super(message);
     this.status = status;
@@ -8,10 +9,16 @@ export class PaperError extends Error {
 }
 
 const withQuestions = { questions: { orderBy: { position: 'asc' } } };
+// Create a conflict error when a paper revision is out of date.
 const conflict = () => new PaperError(409, 'This paper changed. Reopen the assessment to load the latest version.');
 
+// Save a generated paper within a database transaction.
 export async function savePaper(draft, questions, model, replacePaperId, replaceRevision) {
-  return prisma.$transaction(async tx => {
+  return prisma.$transaction(tx => savePaperInTransaction(tx, draft, questions, model, replacePaperId, replaceRevision));
+}
+
+// Replace a paper only if the draft and paper revisions still match.
+export async function savePaperInTransaction(tx, draft, questions, model, replacePaperId, replaceRevision) {
     const locked = await tx.assessmentDraft.updateMany({
       where: { id: draft.id, updatedAt: draft.updatedAt },
       data: { updatedAt: draft.updatedAt }
@@ -39,9 +46,9 @@ export async function savePaper(draft, questions, model, replacePaperId, replace
       },
       include: withQuestions
     });
-  });
 }
 
+// Save edited questions atomically and increment the paper revision.
 export async function updatePaper(assessmentId, paperId, revision, questions) {
   return prisma.$transaction(async tx => {
     const draft = await tx.assessmentDraft.findUnique({ where: { id: assessmentId } });

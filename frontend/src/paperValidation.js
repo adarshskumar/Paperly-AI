@@ -1,3 +1,4 @@
+// Convert editor values into trimmed, numeric question data for the API.
 export function questionPayload(items) {
   return items.map(({ question, type, difficulty, marks, answer, options }) => ({
     question: question.trim(), type, difficulty, marks: Number(marks),
@@ -5,6 +6,7 @@ export function questionPayload(items) {
   }));
 }
 
+// Check edited questions and report any issues before saving.
 export function paperErrors(questions, total) {
   const errors = [];
   if (questions.length < 1 || questions.length > 30) errors.push('Use between 1 and 30 questions.');

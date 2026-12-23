@@ -2,14 +2,17 @@ import React, { useState } from 'react';
 import { paperErrors, questionPayload } from '../paperValidation.js';
 
 let nextKey = 0;
+// Copy a question and assign a stable key for the editor.
 function editable(item) {
   return { ...item, options: [...item.options], key: 'item-' + nextKey++ };
 }
 
+// Create an empty question for the teacher to fill in.
 function blankQuestion() {
   return editable({ question: '', type: 'SHORT_ANSWER', difficulty: 'MEDIUM', marks: 1, answer: '', options: [] });
 }
 
+// Display and edit the questions, answers and marks for a saved paper.
 export default function QuestionPaper({ paper, draft, busy, onDirtyChange, onSave }) {
   const [items, setItems] = useState(() => paper.questions.map(editable));
   const [showAnswers, setShowAnswers] = useState(true);
@@ -23,6 +26,7 @@ export default function QuestionPaper({ paper, draft, busy, onDirtyChange, onSav
     field => String(paper.source[field]) !== String(draft[field]).trim()
   );
 
+  // Apply editor changes and mark the paper as unsaved.
   function change(next) {
     setItems(next);
     setDirty(true);
@@ -31,16 +35,19 @@ export default function QuestionPaper({ paper, draft, busy, onDirtyChange, onSav
     setError('');
   }
 
+  // Apply a change to one question in the editor.
   function update(index, patch) {
     change(items.map((item, i) => i === index ? { ...item, ...patch } : item));
   }
 
+  // Adjust answer options when the question type changes.
   function changeType(index, type) {
     const item = items[index];
     if (type === 'MCQ') update(index, { type, options: ['', '', '', ''], answer: '' });
     else update(index, { type, options: [], answer: item.type === 'MCQ' ? '' : item.answer });
   }
 
+  // Update an MCQ option and keep its selected answer in sync.
   function changeOption(index, optionIndex, value) {
     const item = items[index];
     const options = item.options.map((option, i) => i === optionIndex ? value : option);
@@ -48,12 +55,14 @@ export default function QuestionPaper({ paper, draft, busy, onDirtyChange, onSav
     update(index, { options, answer });
   }
 
+  // Move a question to the adjacent position.
   function move(index, offset) {
     const next = [...items];
     [next[index], next[index + offset]] = [next[index + offset], next[index]];
     change(next);
   }
 
+  // Restore the last saved questions and clear the unsaved state.
   function discard() {
     setItems(paper.questions.map(editable));
     setDirty(false);
@@ -62,6 +71,7 @@ export default function QuestionPaper({ paper, draft, busy, onDirtyChange, onSav
     setMessage('Changes discarded.');
   }
 
+  // Submit valid question edits and retain them if saving fails.
   async function save() {
     if (errors.length || busy) return;
     setError('');

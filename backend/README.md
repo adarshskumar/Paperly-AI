@@ -1,7 +1,9 @@
 # PaperlyAI backend
 
-Set DATABASE_URL in .env to your local PostgreSQL connection string. See .env.example for the format.
+Set DATABASE_URL, REDIS_URL and GEMINI_API_KEY in .env. See .env.example for the format.
 
-Run npm install, npm run db:generate, npm run db:migrate and npm run db:seed. Start the API with npm run dev.
+Run npm install, npm run db:generate and npm run db:migrate. Start the API with npm run dev and the worker with npm run worker:dev in another terminal. Use npm run worker for the non-watching process.
 
-Prisma Client handles database queries through the PostgreSQL adapter. The schema and migrations live in prisma/. Express validates input with the JSON Schema in src/schemas/.
+PostgreSQL stores assessment papers and generation history. Redis schedules BullMQ jobs. The worker reconciles pending jobs after interruptions.
+
+See the root README for frontend setup and API routes.

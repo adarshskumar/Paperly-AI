@@ -55,9 +55,9 @@ test('paper editing and revision handling', async () => {
     const latest = (await request(path)).body.draft.paper;
     assert.equal(latest.revision, 3);
     const regeneration = await request(path + '/generate', 'POST', {
-      replacePaperId: original.id, replaceRevision: latest.revision
+      replacePaperId: original.id, replaceRevision: 1
     });
-    assert.equal(regeneration.status, 503);
+    assert.equal(regeneration.status, 409);
     assert.equal((await request(path)).body.draft.paper.revision, 3);
     await assert.rejects(
       savePaper(draft, [short('Replacement?', 4)], 'fixture', original.id, 2),

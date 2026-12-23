@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 export const questionSchema = JSON.parse(readFileSync(new URL('../schemas/questions.schema.json', import.meta.url), 'utf8'));
 const validate = new Ajv({ allErrors: true }).compile(questionSchema);
 
-// 	Validates generated questions
+// Check question structure, answers, options and total marks, then trim text.
 export function validateQuestions(result, totalMarks) {
   if (!validate(result)) throw new Error('Invalid question format.');
   let sum = 0;

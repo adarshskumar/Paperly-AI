@@ -10,15 +10,19 @@
     "db:migrate": "prisma migrate deploy",
     "db:seed": "node --env-file-if-exists=.env prisma/seed.js",
     "db:studio": "prisma studio",
-    "test": "node --env-file-if-exists=.env --test test/*.test.js"
+    "test": "node --env-file-if-exists=.env --test test/*.test.js",
+    "worker": "node --env-file-if-exists=.env src/worker.js",
+    "worker:dev": "node --env-file-if-exists=.env --watch src/worker.js"
   },
   "dependencies": {
     "@google/genai": "^3.12.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "ajv": "^8.17.1",
+    "bullmq": "^6.9.1",
     "dotenv": "^18.0.10",
     "express": "^5.1.0",
+    "ioredis": "^6.2.0",
     "pg": "^8.23.1"
   },
   "devDependencies": {

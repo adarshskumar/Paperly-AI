@@ -60,7 +60,7 @@ Add your Gemini API key as GEMINI_API_KEY in backend/.env. GEMINI_MODEL can over
 
 Save an assessment in the frontend and select Generate questions. The API sends the saved subject, grade, topic and marks to Gemini, validates the returned questions, and saves the paper in PostgreSQL. Open a saved draft to see its paper and toggle answers. Regenerating replaces the previous paper after confirmation.
 
-Generation runs during the HTTP request. The current checks cover format, duplicate question text, multiple choice options and total marks. Teachers should review the accuracy and suitability of generated questions.
+Generation runs in a BullMQ worker. The API returns a job immediately and the frontend polls for its status. The worker checks format, duplicate question text, multiple choice options and total marks. Teachers should review the accuracy and suitability of generated questions.
 
 ## Generation code
 
@@ -83,3 +83,41 @@ Apply the revision migration and regenerate Prisma Client after updating the pro
 npm run db:migrate
 npm run db:generate
 ~~~
+
+## Run background generation locally
+
+Start your local Redis service and PostgreSQL. On macOS with Homebrew, run `brew services start redis`, or run `redis-server` in a separate terminal. Check Redis with `redis-cli ping`, which should return PONG.
+
+The backend reads REDIS_URL from .env and defaults to redis://localhost:6379. Configure GEMINI_API_KEY for live generation.
+
+After installing backend dependencies, run the migrations and generate Prisma Client from the backend directory.
+
+~~~sh
+npm run db:migrate
+npm run db:generate
+~~~
+
+Run these commands in separate terminals from their respective directories.
+
+~~~sh
+# backend
+npm run dev
+~~~
+
+~~~sh
+# backend
+npm run worker:dev
+~~~
+
+~~~sh
+# frontend
+npm run dev
+~~~
+
+Use npm run worker for a worker without file watching. The worker reconciles pending database jobs every ten seconds and retries temporary failures up to three attempts. Generation status remains in PostgreSQL across page refreshes. Select an assessment to resume its status view.
+
+The API returns HTTP 202 from POST /api/assessments/:id/generate. GET /api/generation-jobs/:id returns status and progress. GET /api/assessments/:id/generation-jobs/latest retrieves the latest job.
+
+Run npm test in each directory to run the tests. Backend integration tests require local PostgreSQL and Redis and use a separate temporary queue and assessment records.
+
+To exercise an isolated Redis restart, run `RUN_REDIS_RECOVERY_TEST=1 npm test` from backend. This optional test requires the redis-server executable.

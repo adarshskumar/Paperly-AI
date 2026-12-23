@@ -1,6 +1,8 @@
 import express from 'express';
-import { generateQuestions, GenerationError } from './services/gemini.js';
-import { savePaper, updatePaper, PaperError } from './db/papers.js';
+import { GenerationError } from './services/gemini.js';
+import { requestGeneration, getJob, latestJob, publicJob } from './jobs/generationJobs.js';
+import { generationProducer, enqueueGeneration } from './queue/generationQueue.js';
+import { updatePaper, PaperError } from './db/papers.js';
 import { validateQuestions } from './services/questionValidation.js';
 import { validateAssessment } from './validation.js';
 import { createDraft, listDrafts, getDraft, updateDraft } from './db/drafts.js';
@@ -8,12 +10,14 @@ import { createDraft, listDrafts, getDraft, updateDraft } from './db/drafts.js';
 const app = express();
 app.use(express.json({ limit: '256kb' }));
 
+// Reject invalid assessment inputs before the route handler runs.
 function validAssessment(req, res, next) {
   const errors = validateAssessment(req.body);
   if (errors.length) return res.status(400).json({ errors });
   next();
 }
 
+// Check that the requested record ID has the expected UUID format.
 function validId(req, res, next) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.params.id)) {
     return res.status(400).json({ message: 'Invalid draft ID.' });
@@ -21,44 +25,64 @@ function validId(req, res, next) {
   next();
 }
 
+// Return validated assessment inputs for preview.
 app.post('/api/assessments/preview', validAssessment, (req, res) => {
   res.json({ assessment: req.body });
 });
 
+// Create or list assessment drafts, depending on the HTTP method.
 app.post('/api/assessments', validAssessment, async (req, res) => {
   const draft = await createDraft(req.body);
   res.status(201).json({ draft });
 });
 
+// Create or list assessment drafts, depending on the HTTP method.
 app.get('/api/assessments', async (req, res) => {
   res.json({ drafts: await listDrafts() });
 });
 
+// Load or update an assessment draft.
 app.get('/api/assessments/:id', validId, async (req, res) => {
   const draft = await getDraft(req.params.id);
   if (!draft) return res.status(404).json({ message: 'Draft not found.' });
   res.json({ draft });
 });
 
+// Load or update an assessment draft.
 app.put('/api/assessments/:id', validId, validAssessment, async (req, res) => {
   const draft = await updateDraft(req.params.id, req.body);
   if (!draft) return res.status(404).json({ message: 'Draft not found.' });
   res.json({ draft });
 });
 
+// Create a generation record, enqueue it and return immediately.
 app.post('/api/assessments/:id/generate', validId, async (req, res) => {
   const draft = await getDraft(req.params.id);
   if (!draft) return res.status(404).json({ message: 'Draft not found.' });
   const { replacePaperId, replaceRevision } = req.body ?? {};
-  if (draft.paper && (replacePaperId !== draft.paper.id || replaceRevision !== draft.paper.revision)) {
-    return res.status(409).json({ message: 'A paper already exists. Reopen it before replacing it.' });
-  }
-  const assessment = { subject: draft.subject, grade: draft.grade, topic: draft.topic, marks: draft.marks };
-  const { questions, model } = await generateQuestions(assessment);
-  const paper = await savePaper(draft, questions, model, replacePaperId, replaceRevision);
-  res.status(201).json({ paper });
+  const job = await requestGeneration(draft, replacePaperId, replaceRevision);
+  // The database record is durable. The worker also dispatches pending records.
+  void enqueueGeneration(generationProducer().queue, job.id).catch(error => {
+    console.error('Generation enqueue deferred:', error.message);
+  });
+  res.status(202).json({ job: publicJob(job) });
 });
 
+// Return the current generation status.
+app.get('/api/generation-jobs/:id', validId, async (req, res) => {
+  const job = await getJob(req.params.id);
+  if (!job) return res.status(404).json({ message: 'Generation job not found.' });
+  res.json({ job: publicJob(job) });
+});
+
+// Return the latest job so the UI can recover after reopening a draft.
+app.get('/api/assessments/:id/generation-jobs/latest', validId, async (req, res) => {
+  const draft = await getDraft(req.params.id);
+  if (!draft) return res.status(404).json({ message: 'Draft not found.' });
+  res.json({ job: publicJob(await latestJob(draft.id)) });
+});
+
+// Validate and save paper edits against the current revision.
 app.put('/api/assessments/:id/paper', validId, async (req, res) => {
   const { paperId, revision, questions } = req.body ?? {};
   if (typeof paperId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(paperId) ||
