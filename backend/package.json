@@ -23,9 +23,11 @@
     "dotenv": "^18.0.10",
     "express": "^5.1.0",
     "ioredis": "^6.2.0",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "socket.io": "^4.8.4"
   },
   "devDependencies": {
-    "prisma": "^7.10.1"
+    "prisma": "^7.10.1",
+    "socket.io-client": "^4.8.4"
   }
 }

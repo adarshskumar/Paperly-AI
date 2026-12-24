@@ -9,6 +9,9 @@ export default defineConfig({
   plugins: [react()],
   server: {
     fs: { allow: [projectRoot] },
-    proxy: { '/api': 'http://localhost:3001' }
+    proxy: {
+      '/api': 'http://localhost:3001',
+      '/socket.io': { target: 'http://localhost:3001', ws: true }
+    }
   }
 });

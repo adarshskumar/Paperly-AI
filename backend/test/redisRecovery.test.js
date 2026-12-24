@@ -43,6 +43,7 @@ test('recovers a queued job after an isolated Redis restart', {
   const { requestGeneration } = await import('../src/jobs/generationJobs.js');
   const { reconcileGenerations } = await import('../src/queue/reconcile.js');
   const { processGeneration } = await import('../src/jobs/processGeneration.js');
+  const { closeGenerationPublisher } = await import('../src/realtime/generationEvents.js');
   const { Worker } = await import('bullmq');
   let redis, worker, connection, draft;
   async function startRedis() {
@@ -74,6 +75,7 @@ test('recovers a queued job after an isolated Redis restart', {
     if (worker) await worker.close();
     if (connection) await connection.quit();
     await closeGenerationProducer();
+    await closeGenerationPublisher();
     if (draft) await prisma.assessmentDraft.delete({ where: { id: draft.id } });
     await prisma.$disconnect();
     await stop(redis);

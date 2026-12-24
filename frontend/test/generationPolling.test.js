@@ -41,11 +41,14 @@ test('reopening an active assessment resumes polling and loads the completed pap
     const React = await import('react');
     const { render, waitFor, act, cleanup } = await import('@testing-library/react');
     const { default: App } = await vite.ssrLoadModule('/src/App.jsx');
-    const view = render(React.createElement(App));
+    const socketFactory = () => ({
+      connected: false, on() {}, off() {}, connect() {}, disconnect() {}, emit() {}
+    });
+    const view = render(React.createElement(App, { socketFactory }));
     try {
       await waitFor(() => assert.ok(view.getByText('Generating questions')));
-      assert.equal(view.getByText('Generate questions').disabled, true);
-      assert.equal(timers.size, 1);
+      assert.equal(view.getByRole('button', { name: 'Generate questions' }).disabled, true);
+      await waitFor(() => assert.equal(timers.size, 1));
       const [id, poll] = timers.entries().next().value;
       timers.delete(id);
       await act(async () => { await poll(); });

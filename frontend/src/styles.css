@@ -70,3 +70,8 @@ textarea, select {
 textarea { min-height: 5rem; resize: vertical; }
 .editor-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .5rem; }
 .editor-actions button { width: auto; flex: 1; }
+.generation-timeline { list-style: none; padding: 0; display: grid; gap: .4rem; }
+.generation-timeline .done { color: #176b59; }
+.generation-timeline .current { font-weight: 700; }
+.generation-timeline .upcoming, .connection-status { color: #526660; }
+.connection-status { font-size: .85rem; }

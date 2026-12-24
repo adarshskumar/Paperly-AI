@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { validateAssessment } from './validation.js';
-import { apiRequest, saveDraft, generatePaper, savePaperEdits, getGenerationJob, getLatestGeneration } from './api.js';
+import { apiRequest, saveDraft, generatePaper, savePaperEdits, getLatestGeneration } from './api.js';
 import QuestionPaper from './components/QuestionPaper.jsx';
+import { useGenerationProgress } from './hooks/useGenerationProgress.js';
 
 const fields = [
   { name: 'subject', label: 'Subject', placeholder: 'e.g. Science' },
@@ -19,7 +20,7 @@ const stageLabels = {
 const emptyForm = { subject: '', grade: '', topic: '', marks: '' };
 
 // Coordinate the assessment form, saved drafts and generation status.
-export default function App() {
+export default function App({ socketFactory } = {}) {
   // handle assessment form, saved drafts and user interactions
   const [form, setForm] = useState(emptyForm); // form -- holds the current input values. setForm updates them
   const [errors, setErrors] = useState({});
@@ -78,38 +79,17 @@ export default function App() {
     return () => { cancelled = true; window.clearTimeout(timer); };
   }, [draftId]);
 
-  // Poll active generation jobs and refresh the paper when they finish.
-  useEffect(() => {
-    if (!jobActive || !job?.id) return;
-    let cancelled = false;
-    let timer;
-    let delay = 2000;
-    // Check the active job periodically and load the paper when generation completes.
-    async function poll() {
-      try {
-        const { job: next } = await getGenerationJob(job.id);
-        if (cancelled) return;
-        if (next.status === 'COMPLETED') {
-          const { draft } = await apiRequest('/assessments/' + next.assessmentId);
-          if (cancelled) return;
-          setPaper(draft.paper);
-          setPaperDirty(false);
-          setMessage('Question paper generated and saved.');
-        }
-        setJob(next);
-        setPollError('');
-        delay = 2000;
-        if (!activeStatuses.includes(next.status)) return;
-      } catch {
-        if (cancelled) return;
-        setPollError('Connection interrupted. Checking generation status again.');
-        delay = Math.min(delay * 2, 15000);
-      }
-      timer = window.setTimeout(poll, delay);
+  const live = useGenerationProgress({
+    jobId: jobActive ? job.id : null,
+    socketFactory,
+    onJob: setJob,
+    onError: setPollError,
+    onPaper: nextPaper => {
+      setPaper(nextPaper);
+      setPaperDirty(false);
+      setMessage('Question paper generated and saved.');
     }
-    timer = window.setTimeout(poll, delay);
-    return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [jobActive, job?.id]);
+  });
 
   // Keep the selected assessment in the URL so it can be reopened.
   function selectInUrl(id) {
@@ -285,6 +265,8 @@ export default function App() {
                 : stageLabels[job.stage] || job.status}
             </p>
           )}
+          {jobActive && <p className="connection-status">{live ? 'Live updates' : 'Checking for updates'}</p>}
+          {job && <GenerationTimeline job={job} />}
           {pollError && <p className="error" role="alert">{pollError}</p>}
         </section>
       )}
@@ -307,5 +289,23 @@ export default function App() {
         </ul>
       </section>
     </main>
+  );
+}
+
+// Show which generation stages are finished, current or upcoming.
+function GenerationTimeline({ job }) {
+  const stages = ['waiting', 'generating', 'validating', 'saving', 'completed'];
+  const labels = ['Queued', 'Generate questions', 'Validate questions', 'Save paper', 'Paper ready'];
+  const current = stages.indexOf(job.stage);
+  if (job.status === 'FAILED') return null;
+  return (
+    <ol className="generation-timeline" aria-label="Generation progress">
+      {stages.map((stage, index) => {
+        const state = job.status === 'COMPLETED' || index < current ? 'done' : index === current ? 'current' : 'upcoming';
+        return <li key={stage} className={state} aria-current={state === 'current' ? 'step' : undefined}>
+          <span aria-hidden="true">{state === 'done' ? '✓' : state === 'current' ? '●' : '○'}</span> {labels[index]}
+        </li>;
+      })}
+    </ol>
   );
 }

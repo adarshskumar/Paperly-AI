@@ -10,6 +10,7 @@ const { Worker } = await import('bullmq');
 const { queueName, redisConnection, generationProducer, closeGenerationProducer } = await import('../src/queue/generationQueue.js');
 const { reconcileGenerations } = await import('../src/queue/reconcile.js');
 const { processGeneration } = await import('../src/jobs/processGeneration.js');
+const { closeGenerationPublisher } = await import('../src/realtime/generationEvents.js');
 const { GenerationError } = await import('../src/services/gemini.js');
 
 const questions = [{
@@ -107,6 +108,7 @@ test('queued generation, recovery, retries and failure', async () => {
     if (worker) await worker.close();
     await queue.obliterate({ force: true });
     await closeGenerationProducer();
+    await closeGenerationPublisher();
     await connection.quit();
     if (draft) await prisma.assessmentDraft.delete({ where: { id: draft.id } });
     await new Promise(resolve => server.close(resolve));

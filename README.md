@@ -121,3 +121,11 @@ The API returns HTTP 202 from POST /api/assessments/:id/generate. GET /api/gener
 Run npm test in each directory to run the tests. Backend integration tests require local PostgreSQL and Redis and use a separate temporary queue and assessment records.
 
 To exercise an isolated Redis restart, run `RUN_REDIS_RECOVERY_TEST=1 npm test` from backend. This optional test requires the redis-server executable.
+
+## Live generation progress
+
+The API serves Socket.IO on the same origin as the HTTP API. Vite forwards /socket.io during development. The worker publishes progress changes through Redis, and the browser retrieves the latest persisted job status when notified.
+
+The editor shows a stage timeline. When the socket disconnects, the browser checks the status every two seconds. After reconnection it subscribes again and refreshes the status. A 15 second check while connected also recovers missed notifications.
+
+Run npm test in backend and frontend to check the socket, polling and editor flows. The backend tests require local Redis and PostgreSQL.

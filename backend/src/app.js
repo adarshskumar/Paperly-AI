@@ -1,4 +1,5 @@
 import express from 'express';
+import { notifyGenerationChanged } from './realtime/generationEvents.js';
 import { GenerationError } from './services/gemini.js';
 import { requestGeneration, getJob, latestJob, publicJob } from './jobs/generationJobs.js';
 import { generationProducer, enqueueGeneration } from './queue/generationQueue.js';
@@ -61,6 +62,7 @@ app.post('/api/assessments/:id/generate', validId, async (req, res) => {
   if (!draft) return res.status(404).json({ message: 'Draft not found.' });
   const { replacePaperId, replaceRevision } = req.body ?? {};
   const job = await requestGeneration(draft, replacePaperId, replaceRevision);
+  void notifyGenerationChanged(job.id, job.assessmentId);
   // The database record is durable. The worker also dispatches pending records.
   void enqueueGeneration(generationProducer().queue, job.id).catch(error => {
     console.error('Generation enqueue deferred:', error.message);

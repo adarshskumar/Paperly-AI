@@ -1,5 +1,6 @@
 import { Worker } from 'bullmq';
 import { prisma } from './db/prisma.js';
+import { closeGenerationPublisher } from './realtime/generationEvents.js';
 import { processGeneration } from './jobs/processGeneration.js';
 import { queueName, redisConnection, generationProducer, closeGenerationProducer } from './queue/generationQueue.js';
 import { reconcileGenerations } from './queue/reconcile.js';
@@ -38,6 +39,7 @@ async function shutdown() {
   clearInterval(timer);
   await worker.close();
   await closeGenerationProducer();
+  await closeGenerationPublisher();
   await connection.quit();
   await prisma.$disconnect();
 }

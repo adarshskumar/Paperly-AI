@@ -1,20 +1,26 @@
+import { createServer } from 'node:http';
 import app from './app.js';
 import { prisma } from './db/prisma.js';
 import { closeGenerationProducer } from './queue/generationQueue.js';
+import { attachGenerationSockets } from './realtime/generationSockets.js';
+import { closeGenerationPublisher } from './realtime/generationEvents.js';
 
 const port = process.env.PORT || 3001;
 await prisma.$connect();
-const server = app.listen(port, () => {
-  console.log('PaperlyAI API listening on port ' + port);
-});
+const server = createServer(app);
+const realtime = attachGenerationSockets(server);
+server.listen(port, () => console.log('PaperlyAI API listening on port ' + port));
 
-// Stop accepting work and close connections before the process exits.
+let stopping = false;
+// Close the live connection, queue resources and database before exiting.
 async function shutdown() {
-  server.close(async () => {
-    await closeGenerationProducer();
-    await prisma.$disconnect();
-    process.exit(0);
-  });
+  if (stopping) return;
+  stopping = true;
+  await realtime.close();
+  await closeGenerationProducer();
+  await closeGenerationPublisher();
+  await prisma.$disconnect();
+  process.exit(0);
 }
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
