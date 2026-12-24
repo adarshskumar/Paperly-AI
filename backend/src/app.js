@@ -3,7 +3,8 @@ import { notifyGenerationChanged } from './realtime/generationEvents.js';
 import { GenerationError } from './services/gemini.js';
 import { requestGeneration, getJob, latestJob, publicJob } from './jobs/generationJobs.js';
 import { generationProducer, enqueueGeneration } from './queue/generationQueue.js';
-import { updatePaper, PaperError } from './db/papers.js';
+import { updatePaper, getPaperForExport, PaperError } from './db/papers.js';
+import { renderPaperPdf, exportFilename } from './services/paperPdf.js';
 import { validateQuestions } from './services/questionValidation.js';
 import { validateAssessment } from './validation.js';
 import { createDraft, listDrafts, getDraft, updateDraft } from './db/drafts.js';
@@ -82,6 +83,25 @@ app.get('/api/assessments/:id/generation-jobs/latest', validId, async (req, res)
   const draft = await getDraft(req.params.id);
   if (!draft) return res.status(404).json({ message: 'Draft not found.' });
   res.json({ job: publicJob(await latestJob(draft.id)) });
+});
+
+// Export only the requested saved revision, with answers restricted to the teacher version.
+app.get('/api/assessments/:id/paper/export', validId, async (req, res) => {
+  const { version, paperId, revision } = req.query;
+  if (!['student', 'teacher'].includes(version) || typeof paperId !== 'string' ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(paperId) ||
+      typeof revision !== 'string' || !/^[1-9]\d*$/.test(revision) ||
+      !Number.isSafeInteger(Number(revision))) {
+    return res.status(400).json({ message: 'A valid version, paper ID and revision are required.' });
+  }
+  const paper = await getPaperForExport(req.params.id, paperId, Number(revision));
+  const pdf = await renderPaperPdf(paper, version);
+  res.set({
+    'Content-Type': 'application/pdf',
+    'Content-Disposition': `attachment; filename="${exportFilename(paper, version)}"`,
+    'Cache-Control': 'no-store'
+  });
+  res.send(pdf);
 });
 
 // Validate and save paper edits against the current revision.

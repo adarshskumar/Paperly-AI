@@ -270,7 +270,7 @@ export default function App({ socketFactory } = {}) {
           {pollError && <p className="error" role="alert">{pollError}</p>}
         </section>
       )}
-      {paper && <QuestionPaper key={paper.id + ':' + paper.revision} paper={paper} draft={form}
+      {paper && <QuestionPaper key={paper.id + ':' + paper.revision} assessmentId={draftId} paper={paper} draft={form}
         busy={busy || jobActive} onDirtyChange={setPaperDirty} onSave={saveQuestionEdits} />}
       <section className="preview">
         <h2>Saved drafts</h2>

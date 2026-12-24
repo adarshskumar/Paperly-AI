@@ -75,3 +75,5 @@ textarea { min-height: 5rem; resize: vertical; }
 .generation-timeline .current { font-weight: 700; }
 .generation-timeline .upcoming, .connection-status { color: #526660; }
 .connection-status { font-size: .85rem; }
+.pdf-export { border: 1px solid #d5e2df; border-radius: 10px; padding: 1rem; margin: 1rem 0; }
+.pdf-export h3, .pdf-export p { margin: 0 0 .5rem; }

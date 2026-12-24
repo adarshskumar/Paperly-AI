@@ -12,6 +12,19 @@ const withQuestions = { questions: { orderBy: { position: 'asc' } } };
 // Create a conflict error when a paper revision is out of date.
 const conflict = () => new PaperError(409, 'This paper changed. Reopen the assessment to load the latest version.');
 
+// Read the paper and its questions from one consistent database snapshot.
+export async function getPaperForExport(assessmentId, paperId, revision) {
+  return prisma.$transaction(async tx => {
+    const paper = await tx.questionPaper.findFirst({
+      where: { assessmentId },
+      include: withQuestions
+    });
+    if (!paper) throw new PaperError(404, 'Paper not found for this assessment.');
+    if (paper.id !== paperId || paper.revision !== revision) throw conflict();
+    return paper;
+  }, { isolationLevel: 'RepeatableRead' });
+}
+
 // Save a generated paper within a database transaction.
 export async function savePaper(draft, questions, model, replacePaperId, replaceRevision) {
   return prisma.$transaction(tx => savePaperInTransaction(tx, draft, questions, model, replacePaperId, replaceRevision));

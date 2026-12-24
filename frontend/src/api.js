@@ -33,6 +33,36 @@ export function savePaperEdits(assessmentId, paperId, revision, questions) {
   });
 }
 
+// Fetch a binary PDF for the exact saved paper revision.
+export async function fetchPaperPdf(assessmentId, paperId, revision, version, signal) {
+  const query = new URLSearchParams({ paperId, revision: String(revision), version });
+  const response = await fetch('/api/assessments/' + assessmentId + '/paper/export?' + query, { signal });
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new Error(response.status === 409
+      ? 'This paper changed. Reopen the assessment before exporting.'
+      : data.message || 'Could not download the PDF.');
+  }
+  if (!response.headers.get('content-type')?.includes('application/pdf')) {
+    throw new Error('The server did not return a PDF.');
+  }
+  const filename = response.headers.get('content-disposition')?.match(/filename="([a-zA-Z0-9-]+\.pdf)"/i)?.[1]
+    || `${version}-paper.pdf`;
+  return { blob: await response.blob(), filename };
+}
+
+// Start the browser download and release its temporary URL.
+export function savePdf(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 // Fetch the current status of a generation job.
 export function getGenerationJob(id) {
   return apiRequest('/generation-jobs/' + id);

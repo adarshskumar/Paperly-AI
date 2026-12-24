@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { paperErrors, questionPayload } from '../paperValidation.js';
+import { fetchPaperPdf, savePdf } from '../api.js';
 
 let nextKey = 0;
 // Copy a question and assign a stable key for the editor.
@@ -13,12 +14,16 @@ function blankQuestion() {
 }
 
 // Display and edit the questions, answers and marks for a saved paper.
-export default function QuestionPaper({ paper, draft, busy, onDirtyChange, onSave }) {
+export default function QuestionPaper({ assessmentId, paper, draft, busy, onDirtyChange, onSave }) {
   const [items, setItems] = useState(() => paper.questions.map(editable));
   const [showAnswers, setShowAnswers] = useState(true);
   const [dirty, setDirty] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [downloading, setDownloading] = useState('');
+  const [exportError, setExportError] = useState('');
+  const downloadRequest = useRef(null);
+  useEffect(() => () => downloadRequest.current?.abort(), []);
   const payload = questionPayload(items);
   const errors = paperErrors(payload, paper.source.marks);
   const total = payload.reduce((sum, item) => sum + (Number.isFinite(item.marks) ? item.marks : 0), 0);
@@ -84,17 +89,51 @@ export default function QuestionPaper({ paper, draft, busy, onDirtyChange, onSav
     }
   }
 
+  // Download only the saved revision and cancel the request when leaving this paper.
+  async function download(version) {
+    if (dirty || busy || downloadRequest.current || !assessmentId) return;
+    const controller = new AbortController();
+    downloadRequest.current = controller;
+    setDownloading(version);
+    setExportError('');
+    try {
+      const { blob, filename } = await fetchPaperPdf(assessmentId, paper.id, paper.revision, version, controller.signal);
+      if (!controller.signal.aborted) savePdf(blob, filename);
+    } catch (err) {
+      if (!controller.signal.aborted) setExportError(err.message || 'Could not download the PDF.');
+    } finally {
+      if (!controller.signal.aborted) {
+        downloadRequest.current = null;
+        setDownloading('');
+      }
+    }
+  }
+
   return (
     <section className="preview paper-editor">
       <h2>Question paper</h2>
       <p>{paper.source.subject} · {paper.source.grade} · {paper.source.topic}</p>
       <p>Marks {total} / {paper.source.marks} · Remaining {paper.source.marks - total}</p>
       {stale && <p className="error">This paper uses earlier assessment details. Generate a new paper to update it.</p>}
+      <section className="pdf-export" aria-label="PDF export">
+        <h3>PDF export</h3>
+        <p>Downloads use the saved paper and its saved assessment details.</p>
+        {dirty && <p>Save or discard your question edits before downloading.</p>}
+        <div className="editor-actions">
+          {['student', 'teacher'].map(version => (
+            <button key={version} type="button" disabled={busy || dirty || Boolean(downloading) || !assessmentId}
+              onClick={() => download(version)}>
+              {downloading === version ? 'Downloading…' : `Download ${version === 'student' ? 'Student' : 'Teacher'} PDF`}
+            </button>
+          ))}
+        </div>
+        {exportError && <p className="error" role="alert">{exportError}</p>}
+      </section>
       <label className="answer-toggle">
         <input type="checkbox" checked={showAnswers} onChange={event => setShowAnswers(event.target.checked)} />
         Show answers
       </label>
-      <fieldset disabled={busy}>
+      <fieldset disabled={busy || Boolean(downloading)}>
         {items.map((item, index) => (
           <section className="question-editor" key={item.key}>
             <h3>Question {index + 1}</h3>

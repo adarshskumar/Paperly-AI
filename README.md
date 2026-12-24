@@ -129,3 +129,11 @@ The API serves Socket.IO on the same origin as the HTTP API. Vite forwards /sock
 The editor shows a stage timeline. When the socket disconnects, the browser checks the status every two seconds. After reconnection it subscribes again and refreshes the status. A 15 second check while connected also recovers missed notifications.
 
 Run npm test in backend and frontend to check the socket, polling and editor flows. The backend tests require local Redis and PostgreSQL.
+
+## Export a saved paper as PDF
+
+Open a saved assessment and choose **Download Student PDF** or **Download Teacher PDF** in the question editor. Save or discard question edits first. The student copy includes questions, options and marks with space for written answers. The teacher copy includes questions and answer keys. Both use A4 pages and the saved paper's assessment details.
+
+The API generates PDFs on demand using PDFKit. No export files or database migrations are needed. The bundled Noto Sans font is provided under the SIL Open Font License in `backend/src/assets/fonts/LICENSE.txt`. It supports Latin, Greek and Cyrillic text. Other scripts may require additional fonts.
+
+The endpoint is `GET /api/assessments/:id/paper/export` with query parameters `version=student|teacher`, `paperId` and `revision`. It returns a PDF download. If the saved paper changed, the API returns 409 and the teacher should reopen the assessment.
