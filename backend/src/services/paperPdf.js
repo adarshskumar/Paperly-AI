@@ -6,7 +6,7 @@ const margin = 52;
 const bottomMargin = 60;
 
 // Construct an explicit student projection so answer fields cannot reach the student layout.
-export function exportQuestions(questions, version) {
+export function exportQuestions(questions, version, rubricsApproved = false) {
   return questions.map((item, index) => {
     const question = {
       number: index + 1, question: item.question, type: item.type,
@@ -15,6 +15,9 @@ export function exportQuestions(questions, version) {
     if (version === 'teacher') {
       question.answer = item.answer;
       question.optionIndex = item.type === 'MCQ' ? item.options.indexOf(item.answer) : -1;
+      if (rubricsApproved && item.type !== 'MCQ' && Array.isArray(item.rubricCriteria)) {
+        question.rubricCriteria = item.rubricCriteria;
+      }
     }
     return question;
   });
@@ -103,7 +106,7 @@ export async function renderPaperPdf(paper, version) {
     }
     draw(gap(18));
 
-    for (const item of exportQuestions(paper.questions, version)) {
+    for (const item of exportQuestions(paper.questions, version, Boolean(paper.rubricApprovedAt))) {
       const lines = [
         ...wrap(`Question ${item.number}  ·  ${item.marks} ${item.marks === 1 ? 'mark' : 'marks'}`, 12),
         ...wrap(item.question, 11), ...gap(4)
@@ -117,6 +120,13 @@ export async function renderPaperPdf(paper, version) {
         const answer = item.type === 'MCQ' && item.optionIndex >= 0
           ? `${String.fromCharCode(65 + item.optionIndex)}. ${item.answer}` : item.answer;
         lines.push(...gap(4), ...wrap('Answer: ' + answer, 11, 12));
+        if (item.rubricCriteria?.length) {
+          lines.push(...gap(5), ...wrap('Marking rubric', 11, 12));
+          for (const criterion of item.rubricCriteria) {
+            lines.push(...wrap(`${criterion.description} (${criterion.maxMarks} marks)`, 11, 20),
+              ...wrap('Partial credit: ' + criterion.partialCredit, 10, 20));
+          }
+        }
       } else if (item.type !== 'MCQ') {
         const count = item.type === 'LONG_ANSWER' ? 6 : 3;
         for (let i = 0; i < count; i++) {

@@ -72,3 +72,15 @@ export function getGenerationJob(id) {
 export function getLatestGeneration(assessmentId) {
   return apiRequest('/assessments/' + assessmentId + '/generation-jobs/latest');
 }
+
+export function generateRubrics(assessmentId, paperId, revision) {
+  return apiRequest('/assessments/' + assessmentId + '/rubrics/generate', {
+    method: 'POST', body: JSON.stringify({ paperId, revision })
+  });
+}
+
+export function saveRubrics(assessmentId, paperId, revision, rubrics, approve) {
+  return apiRequest('/assessments/' + assessmentId + '/rubrics', {
+    method: 'PUT', body: JSON.stringify({ paperId, revision, rubrics, approve })
+  });
+}

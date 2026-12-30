@@ -77,3 +77,5 @@ textarea { min-height: 5rem; resize: vertical; }
 .connection-status { font-size: .85rem; }
 .pdf-export { border: 1px solid #d5e2df; border-radius: 10px; padding: 1rem; margin: 1rem 0; }
 .pdf-export h3, .pdf-export p { margin: 0 0 .5rem; }
+.rubric-editor { border-top: 1px solid #d5e2df; margin-top: 1.5rem; padding-top: 1rem; }
+.criterion { display: grid; gap: .6rem; border-top: 1px solid #d5e2df; padding-top: .75rem; }

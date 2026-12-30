@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { validateAssessment } from './validation.js';
-import { apiRequest, saveDraft, generatePaper, savePaperEdits, getLatestGeneration } from './api.js';
+import { apiRequest, saveDraft, generatePaper, savePaperEdits, saveRubrics, getLatestGeneration } from './api.js';
 import QuestionPaper from './components/QuestionPaper.jsx';
 import { useGenerationProgress } from './hooks/useGenerationProgress.js';
 
@@ -32,6 +32,7 @@ export default function App({ socketFactory } = {}) {
   const [busy, setBusy] = useState(false);
   const [paper, setPaper] = useState(null);
   const [paperDirty, setPaperDirty] = useState(false);
+  const [rubricDirty, setRubricDirty] = useState(false);
   const [dirty, setDirty] = useState(true);
   const [job, setJob] = useState(null);
   const [pollError, setPollError] = useState('');
@@ -101,16 +102,16 @@ export default function App({ socketFactory } = {}) {
 
   // Register a warning while paper edits are unsaved.
   useEffect(() => {
-    if (!paperDirty) return;
+    if (!paperDirty && !rubricDirty) return;
     // Warn before leaving the page with unsaved paper edits.
     function warn(event) { event.preventDefault(); event.returnValue = ''; }
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [paperDirty]);
+  }, [paperDirty, rubricDirty]);
 
   // Ask for confirmation before losing unsaved question edits.
   function canDiscardPaper() {
-    return !paperDirty || window.confirm('Discard unsaved question edits?');
+    return !(paperDirty || rubricDirty) || window.confirm('Discard unsaved question or rubric edits?');
   }
 
   // Save the edited questions and replace the local paper with the saved revision.
@@ -121,6 +122,18 @@ export default function App({ socketFactory } = {}) {
       setPaper(result.paper);
       setPaperDirty(false);
       setMessage('Question paper saved.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveRubricEdits(paperId, revision, rubrics, approve) {
+    setBusy(true);
+    try {
+      const result = await saveRubrics(draftId, paperId, revision, rubrics, approve);
+      setPaper(result.paper);
+      setRubricDirty(false);
+      setMessage(approve ? 'Rubrics approved.' : 'Rubric draft saved.');
     } finally {
       setBusy(false);
     }
@@ -181,6 +194,7 @@ export default function App({ socketFactory } = {}) {
       setPollError('');
       setPaper(draft.paper);
       setPaperDirty(false);
+      setRubricDirty(false);
       setDirty(false);
       setErrors({});
       setMessage('Draft opened.');
@@ -216,6 +230,7 @@ export default function App({ socketFactory } = {}) {
   function newDraft() {
     if (!canDiscardPaper()) return;
     setPaperDirty(false);
+    setRubricDirty(false);
     setForm(emptyForm);
     setDraftId(null);
     selectInUrl(null);
@@ -253,7 +268,7 @@ export default function App({ socketFactory } = {}) {
       </form>
       {draftId && (
         <section className="preview">
-          <button type="button" disabled={busy || dirty || jobActive} onClick={handleGenerate}>
+          <button type="button" disabled={busy || dirty || jobActive || rubricDirty} onClick={handleGenerate}>
             {paper ? 'Regenerate questions' : 'Generate questions'}
           </button>
           {dirty && <p>Save your changes before generating.</p>}
@@ -271,7 +286,8 @@ export default function App({ socketFactory } = {}) {
         </section>
       )}
       {paper && <QuestionPaper key={paper.id + ':' + paper.revision} assessmentId={draftId} paper={paper} draft={form}
-        busy={busy || jobActive} onDirtyChange={setPaperDirty} onSave={saveQuestionEdits} />}
+        busy={busy || jobActive} rubricDirty={rubricDirty} onRubricDirtyChange={setRubricDirty}
+        onRubricSave={saveRubricEdits} onDirtyChange={setPaperDirty} onSave={saveQuestionEdits} />}
       <section className="preview">
         <h2>Saved drafts</h2>
         <button type="button" disabled={busy} onClick={newDraft}>New draft</button>

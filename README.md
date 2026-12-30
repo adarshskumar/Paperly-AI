@@ -137,3 +137,18 @@ Open a saved assessment and choose **Download Student PDF** or **Download Teache
 The API generates PDFs on demand using PDFKit. No export files or database migrations are needed. The bundled Noto Sans font is provided under the SIL Open Font License in `backend/src/assets/fonts/LICENSE.txt`. It supports Latin, Greek and Cyrillic text. Other scripts may require additional fonts.
 
 The endpoint is `GET /api/assessments/:id/paper/export` with query parameters `version=student|teacher`, `paperId` and `revision`. It returns a PDF download. If the saved paper changed, the API returns 409 and the teacher should reopen the assessment.
+
+## AI marking rubrics
+
+Apply the migration and regenerate Prisma Client from `backend`.
+
+~~~sh
+npm run db:migrate
+npm run db:generate
+~~~
+
+Start or restart the API and worker with `npm run dev` and `npm run worker:dev` in separate backend terminals. Redis, PostgreSQL and `GEMINI_API_KEY` are required for generation.
+
+Open a saved paper and select **Generate Rubrics**. After generation, select **Review generated rubrics** to edit criterion descriptions, marks and partial-credit guidance. Save an incomplete draft or select **Approve All Rubrics** when each written question’s criteria total its marks. Only approved rubrics appear in the teacher PDF. MCQs retain their existing answer keys.
+
+Question reordering preserves rubrics. Changing a written question’s grading content clears its rubric and paper approval. Generated candidates never replace saved rubrics until a teacher saves or approves them.

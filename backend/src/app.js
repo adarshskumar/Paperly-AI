@@ -8,6 +8,9 @@ import { renderPaperPdf, exportFilename } from './services/paperPdf.js';
 import { validateQuestions } from './services/questionValidation.js';
 import { validateAssessment } from './validation.js';
 import { createDraft, listDrafts, getDraft, updateDraft } from './db/drafts.js';
+import { requestRubrics, saveRubrics, publicRubricJob } from './db/rubrics.js';
+import { rubricProducer, enqueueRubrics } from './queue/rubricQueue.js';
+import { prisma } from './db/prisma.js';
 
 const app = express();
 app.use(express.json({ limit: '256kb' }));
@@ -23,6 +26,15 @@ function validAssessment(req, res, next) {
 function validId(req, res, next) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.params.id)) {
     return res.status(400).json({ message: 'Invalid draft ID.' });
+  }
+  next();
+}
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function validPaperVersion(req, res, next) {
+  const { paperId, revision } = req.body ?? {};
+  if (typeof paperId !== 'string' || !uuid.test(paperId) || !Number.isSafeInteger(revision) || revision < 1) {
+    return res.status(400).json({ message: 'A paper ID and valid revision are required.' });
   }
   next();
 }
@@ -85,6 +97,37 @@ app.get('/api/assessments/:id/generation-jobs/latest', validId, async (req, res)
   res.json({ job: publicJob(await latestJob(draft.id)) });
 });
 
+app.post('/api/assessments/:id/rubrics/generate', validId, validPaperVersion, async (req, res) => {
+  const job = await requestRubrics(req.params.id, req.body.paperId, req.body.revision);
+  void notifyGenerationChanged(job.id, job.assessmentId);
+  void enqueueRubrics(rubricProducer().queue, job.id).catch(error => {
+    console.error('Rubric enqueue deferred:', error.message);
+  });
+  res.status(202).json({ job: publicRubricJob(job) });
+});
+
+app.get('/api/rubric-jobs/:id', validId, async (req, res) => {
+  const job = await prisma.rubricJob.findUnique({ where: { id: req.params.id } });
+  if (!job) return res.status(404).json({ message: 'Rubric job not found.' });
+  res.json({ job: publicRubricJob(job) });
+});
+
+app.get('/api/assessments/:id/rubric-jobs/latest', validId, async (req, res) => {
+  const draft = await getDraft(req.params.id);
+  if (!draft) return res.status(404).json({ message: 'Draft not found.' });
+  const job = await prisma.rubricJob.findFirst({
+    where: { assessmentId: draft.id }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }]
+  });
+  res.json({ job: publicRubricJob(job) });
+});
+
+app.put('/api/assessments/:id/rubrics', validId, validPaperVersion, async (req, res) => {
+  const { paperId, revision, rubrics, approve } = req.body;
+  if (typeof approve !== 'boolean') return res.status(400).json({ message: 'An approval flag is required.' });
+  const paper = await saveRubrics(req.params.id, paperId, revision, rubrics, approve);
+  res.json({ paper });
+});
+
 // Export only the requested saved revision, with answers restricted to the teacher version.
 app.get('/api/assessments/:id/paper/export', validId, async (req, res) => {
   const { version, paperId, revision } = req.query;
@@ -117,7 +160,14 @@ app.put('/api/assessments/:id/paper', validId, async (req, res) => {
   }
   let validated;
   try {
-    validated = validateQuestions({ questions }, draft.paper.source.marks);
+    if (!Array.isArray(questions)) throw new Error('Questions are required.');
+    const ids = questions.map(q => q?.id);
+    if (ids.some(id => id !== undefined && (typeof id !== 'string' ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)))) {
+      throw new Error('Invalid question ID.');
+    }
+    validated = validateQuestions({ questions: questions.map(({ id, ...q }) => q) }, draft.paper.source.marks)
+      .map((q, i) => ids[i] ? { ...q, id: ids[i] } : q);
   } catch (error) {
     return res.status(400).json({ message: error.message });
   }

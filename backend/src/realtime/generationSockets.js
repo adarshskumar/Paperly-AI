@@ -2,6 +2,7 @@ import { Server } from 'socket.io';
 import { getJob } from '../jobs/generationJobs.js';
 import { redisConnection } from '../queue/generationQueue.js';
 import { generationChannel } from './generationEvents.js';
+import { prisma } from '../db/prisma.js';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Use a separate Socket.IO room for each generation job.
@@ -38,7 +39,7 @@ export function attachGenerationSockets(server) {
       const request = ++sequence;
       if (typeof id !== 'string' || !uuid.test(id)) return reply({ ok: false });
       try {
-        const job = await getJob(id);
+        const job = await getJob(id) || await prisma.rubricJob.findUnique({ where: { id } });
         if (!job || !socket.connected || request !== sequence) return reply({ ok: false });
         if (joined) await socket.leave(room(joined));
         await socket.join(room(id));

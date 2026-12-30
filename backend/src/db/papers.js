@@ -1,4 +1,5 @@
 import { prisma } from './prisma.js';
+import { Prisma } from '@prisma/client';
 
 export class PaperError extends Error {
   // Attach the HTTP status used when reporting a paper error.
@@ -75,10 +76,34 @@ export async function updatePaper(assessmentId, paperId, revision, questions) {
     });
     if (!updated.count) throw conflict();
 
-    await tx.question.deleteMany({ where: { paperId } });
-    await tx.question.createMany({
-      data: questions.map((question, index) => ({ ...question, paperId, position: index + 1 }))
-    });
+    const existing = await tx.question.findMany({ where: { paperId } });
+    const byId = new Map(existing.map(q => [q.id, q]));
+    const ids = questions.map(q => q.id).filter(Boolean);
+    if (new Set(ids).size !== ids.length || ids.some(id => !byId.has(id))) {
+      throw new PaperError(400, 'Question IDs must be unique and belong to this paper.');
+    }
+    const eligible = q => q.type !== 'MCQ';
+    const same = (a, b) => ['question', 'type', 'difficulty', 'marks', 'answer'].every(k => a[k] === b[k]) &&
+      JSON.stringify(a.options) === JSON.stringify(b.options);
+    const changed = existing.some(q => eligible(q) && !questions.some(n => n.id === q.id && same(q, n))) ||
+      questions.some(q => eligible(q) && (!q.id || !same(byId.get(q.id), q)));
+    if (changed) await tx.questionPaper.update({ where: { id: paperId }, data: { rubricApprovedAt: null } });
+    await tx.question.deleteMany({ where: { paperId, id: { notIn: ids } } });
+    // Move retained rows out of the positive position range before reordering.
+    for (const [index, id] of ids.entries()) {
+      await tx.question.update({ where: { id }, data: { position: -(index + 1) } });
+    }
+    for (const [index, item] of questions.entries()) {
+      const { id, ...data } = item;
+      if (id) {
+        const unchanged = same(byId.get(id), data);
+        await tx.question.update({ where: { id }, data: {
+          ...data, position: index + 1, ...(!unchanged ? { rubricCriteria: Prisma.DbNull } : {})
+        } });
+      } else {
+        await tx.question.create({ data: { ...data, paperId, position: index + 1 } });
+      }
+    }
     return tx.questionPaper.findUnique({ where: { id: paperId }, include: withQuestions });
   });
 }

@@ -1,6 +1,7 @@
 // Convert editor values into trimmed, numeric question data for the API.
 export function questionPayload(items) {
-  return items.map(({ question, type, difficulty, marks, answer, options }) => ({
+  return items.map(({ id, question, type, difficulty, marks, answer, options }) => ({
+    ...(id ? { id } : {}),
     question: question.trim(), type, difficulty, marks: Number(marks),
     answer: answer.trim(), options: options.map(option => option.trim())
   }));

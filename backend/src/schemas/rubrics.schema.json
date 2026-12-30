@@ -1,0 +1,33 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["rubrics"],
+  "properties": {
+    "rubrics": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["questionId", "criteria"],
+        "properties": {
+          "questionId": { "type": "string" },
+          "criteria": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["description", "maxMarks", "partialCredit"],
+              "properties": {
+                "description": { "type": "string" },
+                "maxMarks": { "type": "integer", "minimum": 1 },
+                "partialCredit": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

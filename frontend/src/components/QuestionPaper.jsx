@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { paperErrors, questionPayload } from '../paperValidation.js';
 import { fetchPaperPdf, savePdf } from '../api.js';
+import RubricEditor from './RubricEditor.jsx';
 
 let nextKey = 0;
 // Copy a question and assign a stable key for the editor.
@@ -14,7 +15,8 @@ function blankQuestion() {
 }
 
 // Display and edit the questions, answers and marks for a saved paper.
-export default function QuestionPaper({ assessmentId, paper, draft, busy, onDirtyChange, onSave }) {
+export default function QuestionPaper({ assessmentId, paper, draft, busy, rubricDirty = false,
+  onRubricDirtyChange, onRubricSave, onDirtyChange, onSave }) {
   const [items, setItems] = useState(() => paper.questions.map(editable));
   const [showAnswers, setShowAnswers] = useState(true);
   const [dirty, setDirty] = useState(false);
@@ -91,7 +93,7 @@ export default function QuestionPaper({ assessmentId, paper, draft, busy, onDirt
 
   // Download only the saved revision and cancel the request when leaving this paper.
   async function download(version) {
-    if (dirty || busy || downloadRequest.current || !assessmentId) return;
+    if (dirty || rubricDirty || busy || downloadRequest.current || !assessmentId) return;
     const controller = new AbortController();
     downloadRequest.current = controller;
     setDownloading(version);
@@ -118,10 +120,10 @@ export default function QuestionPaper({ assessmentId, paper, draft, busy, onDirt
       <section className="pdf-export" aria-label="PDF export">
         <h3>PDF export</h3>
         <p>Downloads use the saved paper and its saved assessment details.</p>
-        {dirty && <p>Save or discard your question edits before downloading.</p>}
+        {(dirty || rubricDirty) && <p>Save or discard your edits before downloading.</p>}
         <div className="editor-actions">
           {['student', 'teacher'].map(version => (
-            <button key={version} type="button" disabled={busy || dirty || Boolean(downloading) || !assessmentId}
+            <button key={version} type="button" disabled={busy || dirty || rubricDirty || Boolean(downloading) || !assessmentId}
               onClick={() => download(version)}>
               {downloading === version ? 'Downloading…' : `Download ${version === 'student' ? 'Student' : 'Teacher'} PDF`}
             </button>
@@ -133,7 +135,7 @@ export default function QuestionPaper({ assessmentId, paper, draft, busy, onDirt
         <input type="checkbox" checked={showAnswers} onChange={event => setShowAnswers(event.target.checked)} />
         Show answers
       </label>
-      <fieldset disabled={busy || Boolean(downloading)}>
+      <fieldset disabled={busy || rubricDirty || Boolean(downloading)}>
         {items.map((item, index) => (
           <section className="question-editor" key={item.key}>
             <h3>Question {index + 1}</h3>
@@ -187,6 +189,9 @@ export default function QuestionPaper({ assessmentId, paper, draft, busy, onDirt
           <button type="button" disabled={!dirty} onClick={discard}>Discard changes</button>
         </div>
       </fieldset>
+      {onRubricSave && <RubricEditor assessmentId={assessmentId} paper={paper}
+        disabled={busy || dirty || Boolean(downloading)} dirty={rubricDirty}
+        onDirtyChange={onRubricDirtyChange} onSave={onRubricSave} />}
       {dirty && errors.length > 0 && <ul className="error" aria-live="polite">{errors.map((text, i) => <li key={i}>{text}</li>)}</ul>}
       {error && <p className="error" role="alert">{error}</p>}
       {message && <p role="status">{message}</p>}

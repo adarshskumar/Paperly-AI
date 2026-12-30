@@ -6,7 +6,7 @@ import { apiRequest, getGenerationJob } from '../api.js';
 const createSocket = () => io({ autoConnect: false });
 
 // Keep the UI updated through socket notifications, with polling as a fallback.
-export function useGenerationProgress({ jobId, onJob, onPaper, onError, socketFactory = createSocket }) {
+export function useGenerationProgress({ jobId, onJob, onPaper, onError, kind = 'paper', socketFactory = createSocket }) {
   const callbacks = useRef({ onJob, onPaper, onError });
   callbacks.current = { onJob, onPaper, onError };
   const [live, setLive] = useState(false);
@@ -35,9 +35,9 @@ export function useGenerationProgress({ jobId, onJob, onPaper, onError, socketFa
       pending = true;
       window.clearTimeout(timer);
       try {
-        const { job } = await getGenerationJob(jobId);
+        const { job } = await (kind === 'rubric' ? apiRequest('/rubric-jobs/' + jobId) : getGenerationJob(jobId));
         if (cancelled) return;
-        if (job.status === 'COMPLETED') {
+        if (job.status === 'COMPLETED' && kind === 'paper') {
           const { draft } = await apiRequest('/assessments/' + job.assessmentId);
           if (cancelled) return;
           callbacks.current.onPaper(draft.paper);
@@ -105,7 +105,7 @@ export function useGenerationProgress({ jobId, onJob, onPaper, onError, socketFa
       socket.off('generation:changed', changed);
       socket.disconnect();
     };
-  }, [jobId, socketFactory]);
+  }, [jobId, kind, socketFactory]);
 
   return live;
 }

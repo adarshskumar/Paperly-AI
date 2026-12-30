@@ -19,6 +19,7 @@ model AssessmentDraft {
 
   paper     QuestionPaper?
   generationJobs GenerationJob[]
+  rubricJobs RubricJob[]
 
   @@map("assessment_drafts") 	// Maps the model to a database table
 }
@@ -42,6 +43,7 @@ model QuestionPaper {
   source       Json
   model        String
   revision     Int             @default(1)
+  rubricApprovedAt DateTime?   @map("rubric_approved_at") @db.Timestamptz(6)
   generatedAt  DateTime        @default(now()) @map("generated_at") @db.Timestamptz(6)
   questions    Question[]
 
@@ -59,9 +61,30 @@ model Question {
   marks      Int
   answer     String
   options    String[]
+  rubricCriteria Json?       @map("rubric_criteria")
 
   @@unique([paperId, position])
   @@map("questions")
+}
+
+model RubricJob {
+  id               String           @id @default(uuid()) @db.Uuid
+  assessmentId     String           @map("assessment_id") @db.Uuid
+  assessment       AssessmentDraft  @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  paperId          String           @map("paper_id") @db.Uuid
+  expectedRevision Int              @map("expected_revision")
+  source           Json
+  result           Json?
+  status           GenerationStatus @default(QUEUED)
+  stage            String           @default("waiting")
+  attempts         Int              @default(0)
+  attemptToken     String?          @map("attempt_token") @db.Uuid
+  message          String?
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([assessmentId, createdAt])
+  @@map("rubric_jobs")
 }
 
 enum GenerationStatus {
