@@ -98,7 +98,7 @@ export default function RubricEditor({ assessmentId, paper, disabled, dirty, onD
       <h3>Marking rubrics</h3>
       {!eligible.length ? <p>No written questions require rubrics.</p> : <>
         <p>{paper.rubricApprovedAt ? 'Approved for teacher PDF.' : 'Rubrics require teacher approval.'}</p>
-        <button type="button" disabled={disabled || dirty || running || working || !assessmentId} onClick={generate}>
+        <button className="action-primary" type="button" disabled={disabled || dirty || running || working || !assessmentId} onClick={generate}>
           Generate Rubrics
         </button>
         {running && <p role="status">Rubric generation · {job.status.toLowerCase()} · {job.stage}</p>}
@@ -137,7 +137,7 @@ export default function RubricEditor({ assessmentId, paper, disabled, dirty, onD
           {!validApproval && <p>Approval requires complete guidance and exact marks for every written question.</p>}
           <div className="editor-actions">
             <button type="button" disabled={!dirty || !validDraft} onClick={() => save(false)}>Save rubric draft</button>
-            <button type="button" disabled={!validApproval || (!dirty && Boolean(paper.rubricApprovedAt))} onClick={() => save(true)}>Approve All Rubrics</button>
+            <button className="action-primary" type="button" disabled={!validApproval || (!dirty && Boolean(paper.rubricApprovedAt))} onClick={() => save(true)}>Approve All Rubrics</button>
             <button type="button" disabled={!dirty} onClick={discard}>Discard rubric edits</button>
           </div>
         </fieldset>

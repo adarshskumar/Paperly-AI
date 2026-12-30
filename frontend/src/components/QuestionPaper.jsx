@@ -15,7 +15,7 @@ function blankQuestion() {
 }
 
 // Display and edit the questions, answers and marks for a saved paper.
-export default function QuestionPaper({ assessmentId, paper, draft, busy, rubricDirty = false,
+export default function QuestionPaper({ assessmentId, paper, draft, busy, view = 'all', rubricDirty = false,
   onRubricDirtyChange, onRubricSave, onDirtyChange, onSave }) {
   const [items, setItems] = useState(() => paper.questions.map(editable));
   const [showAnswers, setShowAnswers] = useState(true);
@@ -112,18 +112,20 @@ export default function QuestionPaper({ assessmentId, paper, draft, busy, rubric
   }
 
   return (
-    <section className="preview paper-editor">
-      <h2>Question paper</h2>
+    <section hidden={view === 'overview'} className="paper-editor">
+      <div hidden={view !== 'all' && view !== 'questions'}>
+      <h2 className="section-title">Question paper</h2>
       <p>{paper.source.subject} · {paper.source.grade} · {paper.source.topic}</p>
       <p>Marks {total} / {paper.source.marks} · Remaining {paper.source.marks - total}</p>
       {stale && <p className="error">This paper uses earlier assessment details. Generate a new paper to update it.</p>}
-      <section className="pdf-export" aria-label="PDF export">
+      </div>
+      <section hidden={view !== 'all' && view !== 'export'} className="pdf-export" aria-label="PDF export">
         <h3>PDF export</h3>
         <p>Downloads use the saved paper and its saved assessment details.</p>
         {(dirty || rubricDirty) && <p>Save or discard your edits before downloading.</p>}
         <div className="editor-actions">
           {['student', 'teacher'].map(version => (
-            <button key={version} type="button" disabled={busy || dirty || rubricDirty || Boolean(downloading) || !assessmentId}
+            <button key={version} className={version === 'student' ? 'action-primary' : ''} type="button" disabled={busy || dirty || rubricDirty || Boolean(downloading) || !assessmentId}
               onClick={() => download(version)}>
               {downloading === version ? 'Downloading…' : `Download ${version === 'student' ? 'Student' : 'Teacher'} PDF`}
             </button>
@@ -131,6 +133,7 @@ export default function QuestionPaper({ assessmentId, paper, draft, busy, rubric
         </div>
         {exportError && <p className="error" role="alert">{exportError}</p>}
       </section>
+      <div hidden={view !== 'all' && view !== 'questions'}>
       <label className="answer-toggle">
         <input type="checkbox" checked={showAnswers} onChange={event => setShowAnswers(event.target.checked)} />
         Show answers
@@ -185,16 +188,21 @@ export default function QuestionPaper({ assessmentId, paper, draft, busy, rubric
         ))}
         <button type="button" disabled={items.length >= 30} onClick={() => change([...items, blankQuestion()])}>Add question</button>
         <div className="editor-actions">
-          <button type="button" disabled={!dirty || errors.length > 0} onClick={save}>Save changes</button>
+          <button className="action-primary" type="button" disabled={!dirty || errors.length > 0} onClick={save}>Save changes</button>
           <button type="button" disabled={!dirty} onClick={discard}>Discard changes</button>
         </div>
       </fieldset>
+      </div>
+      <div hidden={view !== 'all' && view !== 'rubrics'}>
       {onRubricSave && <RubricEditor assessmentId={assessmentId} paper={paper}
         disabled={busy || dirty || Boolean(downloading)} dirty={rubricDirty}
         onDirtyChange={onRubricDirtyChange} onSave={onRubricSave} />}
+      </div>
+      <div hidden={view !== 'all' && view !== 'questions'}>
       {dirty && errors.length > 0 && <ul className="error" aria-live="polite">{errors.map((text, i) => <li key={i}>{text}</li>)}</ul>}
       {error && <p className="error" role="alert">{error}</p>}
       {message && <p role="status">{message}</p>}
+      </div>
     </section>
   );
 }

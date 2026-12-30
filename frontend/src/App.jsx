@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { validateAssessment } from './validation.js';
 import { apiRequest, saveDraft, generatePaper, savePaperEdits, saveRubrics, getLatestGeneration } from './api.js';
 import QuestionPaper from './components/QuestionPaper.jsx';
+import WorkspaceSidebar from './components/WorkspaceSidebar.jsx';
 import { useGenerationProgress } from './hooks/useGenerationProgress.js';
 
 const fields = [
@@ -31,6 +32,7 @@ export default function App({ socketFactory } = {}) {
   const [listError, setListError] = useState('');
   const [busy, setBusy] = useState(false);
   const [paper, setPaper] = useState(null);
+  const [view, setView] = useState('overview');
   const [paperDirty, setPaperDirty] = useState(false);
   const [rubricDirty, setRubricDirty] = useState(false);
   const [dirty, setDirty] = useState(true);
@@ -87,6 +89,7 @@ export default function App({ socketFactory } = {}) {
     onError: setPollError,
     onPaper: nextPaper => {
       setPaper(nextPaper);
+      setView('questions');
       setPaperDirty(false);
       setMessage('Question paper generated and saved.');
     }
@@ -102,16 +105,17 @@ export default function App({ socketFactory } = {}) {
 
   // Register a warning while paper edits are unsaved.
   useEffect(() => {
-    if (!paperDirty && !rubricDirty) return;
+    if (!paperDirty && !rubricDirty && !(dirty && Object.values(form).some(Boolean))) return;
     // Warn before leaving the page with unsaved paper edits.
     function warn(event) { event.preventDefault(); event.returnValue = ''; }
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [paperDirty, rubricDirty]);
+  }, [paperDirty, rubricDirty, dirty, form]);
 
   // Ask for confirmation before losing unsaved question edits.
   function canDiscardPaper() {
-    return !(paperDirty || rubricDirty) || window.confirm('Discard unsaved question or rubric edits?');
+    const unsaved = paperDirty || rubricDirty || (dirty && Object.values(form).some(Boolean));
+    return !unsaved || window.confirm('Discard unsaved assessment, question or rubric edits?');
   }
 
   // Save the edited questions and replace the local paper with the saved revision.
@@ -193,6 +197,7 @@ export default function App({ socketFactory } = {}) {
       setJob(null);
       setPollError('');
       setPaper(draft.paper);
+      setView(draft.paper ? 'questions' : 'overview');
       setPaperDirty(false);
       setRubricDirty(false);
       setDirty(false);
@@ -237,74 +242,103 @@ export default function App({ socketFactory } = {}) {
     setJob(null);
     setPollError('');
     setPaper(null);
+    setView('overview');
     setDirty(true);
     setErrors({});
     setMessage('');
     setRequestError('');
   }
 
+  const sections = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'questions', label: 'Questions' },
+    { id: 'rubrics', label: 'Rubrics' },
+    { id: 'export', label: 'PDF exports' }
+  ];
+
   return (
-    <main className="workspace">
-      <header>
-        <p className="eyebrow">PAPERLY AI</p>
-        <h1>{draftId ? 'Edit assessment draft' : 'Create an assessment'}</h1>
-        <p className="intro">Save the essentials for your question paper.</p>
-      </header>
-      <form onSubmit={handleSubmit} noValidate>
-        {fields.map(({ name, label, placeholder, type = 'text' }) => (
-          <div className="field" key={name}>
-            <label htmlFor={name}>{label}</label>
-            <input id={name} name={name} type={type} placeholder={placeholder}
-              value={form[name]} onChange={updateField} disabled={busy || jobActive}
-              aria-invalid={Boolean(errors[name])}
-              aria-describedby={errors[name] ? name + '-error' : undefined}
-              {...(type === 'number' ? { min: 1, max: 1000, step: 1 } : {})} />
-            {errors[name] && <span className="error" id={name + '-error'}>{errors[name]}</span>}
-          </div>
-        ))}
-        <button type="submit" disabled={busy || jobActive}>{busy ? 'Working…' : draftId ? 'Update draft' : 'Save draft'}</button>
-        {message && <p role="status">{message}</p>}
-        {requestError && <p className="error" role="alert">{requestError}</p>}
-      </form>
-      {draftId && (
-        <section className="preview">
-          <button type="button" disabled={busy || dirty || jobActive || rubricDirty} onClick={handleGenerate}>
-            {paper ? 'Regenerate questions' : 'Generate questions'}
-          </button>
-          {dirty && <p>Save your changes before generating.</p>}
-          {job?.assessmentId === draftId && (
-            <p role="status">
+    <div className="workspace-shell">
+      <WorkspaceSidebar drafts={drafts} selectedId={draftId} error={listError}
+        busy={busy} onNew={newDraft} onOpen={openDraft} onRefresh={refreshDrafts} />
+      <main className="workspace-main">
+        <div className="workspace-content">
+          <header className="workspace-header">
+            <p className="eyebrow">TEACHER WORKSPACE</p>
+            <h1>{draftId ? (form.topic || 'Assessment workspace') : 'Create an assessment'}</h1>
+            <p className="header-description">{draftId
+              ? [form.subject, form.grade].filter(Boolean).join(' · ') || 'Assessment workspace'
+              : 'Set up an assessment, generate questions and prepare classroom materials.'}</p>
+          </header>
+          <nav className="workspace-tabs" aria-label="Assessment sections">
+            {sections.map(section => (
+              <button key={section.id} type="button" aria-current={view === section.id ? 'page' : undefined}
+                disabled={section.id !== 'overview' && !paper} onClick={() => setView(section.id)}>
+                {section.label}{section.id === 'questions' && paper && paper.questions.length > 0
+                  ? <span className="tab-count">{paper.questions.length}</span> : null}
+                {((section.id === 'questions' && paperDirty) || (section.id === 'rubrics' && rubricDirty))
+                  && <span className="unsaved-dot" aria-label="Unsaved changes" />}
+              </button>
+            ))}
+          </nav>
+          <section hidden={view !== 'overview'} className="content-card">
+            <div className="card-heading">
+              <p className="eyebrow">ASSESSMENT DETAILS</p>
+              <h2 className="section-title">Assessment setup</h2>
+              <p className="muted">Define the context and marks for your question paper.</p>
+            </div>
+            <form onSubmit={handleSubmit} noValidate>
+              <div className="form-grid">
+                {fields.map(({ name, label, placeholder, type = 'text' }) => (
+                  <div className="field" key={name}>
+                    <label htmlFor={name}>{label}</label>
+                    <input id={name} name={name} type={type} placeholder={placeholder}
+                      value={form[name]} onChange={updateField} disabled={busy || jobActive}
+                      aria-invalid={Boolean(errors[name])}
+                      aria-describedby={errors[name] ? name + '-error' : undefined}
+                      {...(type === 'number' ? { min: 1, max: 1000, step: 1 } : {})} />
+                    {errors[name] && <span className="error" id={name + '-error'}>{errors[name]}</span>}
+                  </div>
+                ))}
+              </div>
+              <div className="form-actions">
+                <button className="btn-primary" type="submit" disabled={busy || jobActive}>
+                  {busy ? 'Working…' : draftId ? 'Update draft' : 'Save draft'}
+                </button>
+              </div>
+              {message && <p className="notice" role="status">{message}</p>}
+              {requestError && <p className="error" role="alert">{requestError}</p>}
+            </form>
+          </section>
+          {draftId && <section hidden={view !== 'overview'} className="content-card generation-card">
+            <div className="card-heading">
+              <p className="eyebrow">QUESTION GENERATION</p>
+              <h2 className="section-title">Generate your paper</h2>
+              <p className="muted">Create a question set from the saved assessment details.</p>
+            </div>
+            <button className="btn-primary" type="button" disabled={busy || dirty || jobActive || rubricDirty}
+              onClick={handleGenerate}>{paper ? 'Regenerate questions' : 'Generate questions'}</button>
+            {dirty && <p className="muted">Save your changes before generating.</p>}
+            {job?.assessmentId === draftId && <p className="notice" role="status">
               {job.status === 'FAILED' ? 'Generation failed. ' + (job.message || 'Please try again.')
                 : job.status === 'COMPLETED' ? 'Generation completed.'
                 : job.status === 'RETRYING' ? 'Retrying generation. ' + (job.message || '')
                 : stageLabels[job.stage] || job.status}
-            </p>
-          )}
-          {jobActive && <p className="connection-status">{live ? 'Live updates' : 'Checking for updates'}</p>}
-          {job && <GenerationTimeline job={job} />}
-          {pollError && <p className="error" role="alert">{pollError}</p>}
-        </section>
-      )}
-      {paper && <QuestionPaper key={paper.id + ':' + paper.revision} assessmentId={draftId} paper={paper} draft={form}
-        busy={busy || jobActive} rubricDirty={rubricDirty} onRubricDirtyChange={setRubricDirty}
-        onRubricSave={saveRubricEdits} onDirtyChange={setPaperDirty} onSave={saveQuestionEdits} />}
-      <section className="preview">
-        <h2>Saved drafts</h2>
-        <button type="button" disabled={busy} onClick={newDraft}>New draft</button>
-        {listError && <p className="error" role="alert">{listError}</p>}
-        <button type="button" disabled={busy} onClick={refreshDrafts}>Refresh list</button>
-        {!listError && drafts.length === 0 && <p>No drafts saved yet.</p>}
-        <ul>
-          {drafts.map(draft => (
-            <li key={draft.id}>
-              <button type="button" disabled={busy} onClick={() => openDraft(draft.id)}>
-                {draft.subject} · {draft.grade} · {draft.topic}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
-    </main>
+            </p>}
+            {jobActive && <p className="muted">{live ? 'Live updates' : 'Checking for updates'}</p>}
+            {job && <GenerationTimeline job={job} />}
+            {pollError && <p className="error" role="alert">{pollError}</p>}
+          </section>}
+          {paper ? <QuestionPaper key={paper.id + ':' + paper.revision} assessmentId={draftId}
+            view={view} paper={paper} draft={form} busy={busy || jobActive} rubricDirty={rubricDirty}
+            onRubricDirtyChange={setRubricDirty} onRubricSave={saveRubricEdits}
+            onDirtyChange={setPaperDirty} onSave={saveQuestionEdits} />
+            : view === 'overview' && !draftId ? <div className="empty-hint">
+              <strong>What happens next?</strong>
+              <p>Save the assessment, generate questions, then review rubrics and download PDFs.</p>
+            </div> : null}
+        </div>
+      </main>
+    </div>
   );
 }
 
