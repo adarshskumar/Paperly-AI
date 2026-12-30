@@ -3,6 +3,7 @@ import { validateAssessment } from './validation.js';
 import { apiRequest, saveDraft, generatePaper, savePaperEdits, saveRubrics, getLatestGeneration } from './api.js';
 import QuestionPaper from './components/QuestionPaper.jsx';
 import WorkspaceSidebar from './components/WorkspaceSidebar.jsx';
+import SubmissionsWorkspace from './components/SubmissionsWorkspace.jsx';
 import { useGenerationProgress } from './hooks/useGenerationProgress.js';
 
 const fields = [
@@ -35,6 +36,7 @@ export default function App({ socketFactory } = {}) {
   const [view, setView] = useState('overview');
   const [paperDirty, setPaperDirty] = useState(false);
   const [rubricDirty, setRubricDirty] = useState(false);
+  const [submissionDirty, setSubmissionDirty] = useState(false);
   const [dirty, setDirty] = useState(true);
   const [job, setJob] = useState(null);
   const [pollError, setPollError] = useState('');
@@ -105,17 +107,17 @@ export default function App({ socketFactory } = {}) {
 
   // Register a warning while paper edits are unsaved.
   useEffect(() => {
-    if (!paperDirty && !rubricDirty && !(dirty && Object.values(form).some(Boolean))) return;
+    if (!paperDirty && !rubricDirty && !submissionDirty && !(dirty && Object.values(form).some(Boolean))) return;
     // Warn before leaving the page with unsaved paper edits.
     function warn(event) { event.preventDefault(); event.returnValue = ''; }
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [paperDirty, rubricDirty, dirty, form]);
+  }, [paperDirty, rubricDirty, submissionDirty, dirty, form]);
 
   // Ask for confirmation before losing unsaved question edits.
   function canDiscardPaper() {
-    const unsaved = paperDirty || rubricDirty || (dirty && Object.values(form).some(Boolean));
-    return !unsaved || window.confirm('Discard unsaved assessment, question or rubric edits?');
+    const unsaved = paperDirty || rubricDirty || submissionDirty || (dirty && Object.values(form).some(Boolean));
+    return !unsaved || window.confirm('Discard unsaved assessment, question, rubric or submission edits?');
   }
 
   // Save the edited questions and replace the local paper with the saved revision.
@@ -200,6 +202,7 @@ export default function App({ socketFactory } = {}) {
       setView(draft.paper ? 'questions' : 'overview');
       setPaperDirty(false);
       setRubricDirty(false);
+      setSubmissionDirty(false);
       setDirty(false);
       setErrors({});
       setMessage('Draft opened.');
@@ -236,6 +239,7 @@ export default function App({ socketFactory } = {}) {
     if (!canDiscardPaper()) return;
     setPaperDirty(false);
     setRubricDirty(false);
+    setSubmissionDirty(false);
     setForm(emptyForm);
     setDraftId(null);
     selectInUrl(null);
@@ -253,7 +257,8 @@ export default function App({ socketFactory } = {}) {
     { id: 'overview', label: 'Overview' },
     { id: 'questions', label: 'Questions' },
     { id: 'rubrics', label: 'Rubrics' },
-    { id: 'export', label: 'PDF exports' }
+    { id: 'export', label: 'PDF exports' },
+    { id: 'submissions', label: 'Submissions' }
   ];
 
   return (
@@ -275,7 +280,7 @@ export default function App({ socketFactory } = {}) {
                 disabled={section.id !== 'overview' && !paper} onClick={() => setView(section.id)}>
                 {section.label}{section.id === 'questions' && paper && paper.questions.length > 0
                   ? <span className="tab-count">{paper.questions.length}</span> : null}
-                {((section.id === 'questions' && paperDirty) || (section.id === 'rubrics' && rubricDirty))
+                {((section.id === 'questions' && paperDirty) || (section.id === 'rubrics' && rubricDirty) || (section.id === 'submissions' && submissionDirty))
                   && <span className="unsaved-dot" aria-label="Unsaved changes" />}
               </button>
             ))}
@@ -329,13 +334,18 @@ export default function App({ socketFactory } = {}) {
             {pollError && <p className="error" role="alert">{pollError}</p>}
           </section>}
           {paper ? <QuestionPaper key={paper.id + ':' + paper.revision} assessmentId={draftId}
-            view={view} paper={paper} draft={form} busy={busy || jobActive} rubricDirty={rubricDirty}
+            view={view === 'submissions' ? 'overview' : view} paper={paper} draft={form} busy={busy || jobActive} rubricDirty={rubricDirty}
             onRubricDirtyChange={setRubricDirty} onRubricSave={saveRubricEdits}
             onDirtyChange={setPaperDirty} onSave={saveQuestionEdits} />
             : view === 'overview' && !draftId ? <div className="empty-hint">
               <strong>What happens next?</strong>
               <p>Save the assessment, generate questions, then review rubrics and download PDFs.</p>
             </div> : null}
+          {paper && draftId && <div hidden={view !== 'submissions'}>
+            <SubmissionsWorkspace key={draftId} assessmentId={draftId} paper={paper} activeView={view === 'submissions'}
+              publicationBlocked={paperDirty || rubricDirty || jobActive || dirty}
+              onDirtyChange={setSubmissionDirty} />
+          </div>}
         </div>
       </main>
     </div>

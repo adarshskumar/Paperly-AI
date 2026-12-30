@@ -10,8 +10,44 @@ export class GenerationError extends Error {
   }
 }
 
+// Only known provider messages are safe to log. Free text can echo submitted answers.
+const safeProviderMessages = new Set([
+  'The model is overloaded. Please try again later.',
+  'The model is overloaded. Please try again later',
+  'The service is currently unavailable.',
+  'Service Unavailable',
+  'Internal error encountered.',
+  'Internal Server Error',
+  'Too Many Requests'
+]);
+const providerStatuses = new Set([
+  'INVALID_ARGUMENT', 'UNAUTHENTICATED', 'PERMISSION_DENIED', 'NOT_FOUND',
+  'RESOURCE_EXHAUSTED', 'INTERNAL', 'UNAVAILABLE', 'DEADLINE_EXCEEDED'
+]);
+
+export function geminiFailureDetails(error) {
+  let details = error?.error || error;
+  // The SDK sometimes wraps a JSON error response in its message.
+  if (typeof error?.message === 'string') {
+    const start = error.message.indexOf('{');
+    if (start >= 0) {
+      try { details = JSON.parse(error.message.slice(start)).error || details; }
+      catch { /* Ignore non-JSON messages. */ }
+    }
+  }
+  const code = Number(error?.status ?? error?.code ?? details?.code);
+  const message = typeof details?.message === 'string' && safeProviderMessages.has(details.message)
+    ? details.message : '[provider message omitted]';
+  return {
+    status: Number.isInteger(code) && code >= 100 && code <= 599 ? code : null,
+    providerStatus: providerStatuses.has(details?.status) ? details.status : null,
+    message
+  };
+}
+
 // Translate Gemini failures into messages and indicate whether to retry.
 export function geminiRequestError(error) {
+  console.error('Gemini request failed', geminiFailureDetails(error));
   const status = Number(error?.status ?? error?.code);
   if (status === 400) return new GenerationError(502, 'Gemini rejected the request. Check the model and generation settings.');
   if (status === 401 || status === 403) return new GenerationError(502, 'Gemini denied the request. Check the API key and project access.');

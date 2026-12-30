@@ -35,7 +35,8 @@ export function useGenerationProgress({ jobId, onJob, onPaper, onError, kind = '
       pending = true;
       window.clearTimeout(timer);
       try {
-        const { job } = await (kind === 'rubric' ? apiRequest('/rubric-jobs/' + jobId) : getGenerationJob(jobId));
+        const { job } = await (kind === 'rubric' ? apiRequest('/rubric-jobs/' + jobId) :
+          kind === 'evaluation' ? apiRequest('/evaluation-jobs/' + jobId) : getGenerationJob(jobId));
         if (cancelled) return;
         if (job.status === 'COMPLETED' && kind === 'paper') {
           const { draft } = await apiRequest('/assessments/' + job.assessmentId);

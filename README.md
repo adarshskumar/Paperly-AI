@@ -152,3 +152,34 @@ Start or restart the API and worker with `npm run dev` and `npm run worker:dev` 
 Open a saved paper and select **Generate Rubrics**. After generation, select **Review generated rubrics** to edit criterion descriptions, marks and partial-credit guidance. Save an incomplete draft or select **Approve All Rubrics** when each written question’s criteria total its marks. Only approved rubrics appear in the teacher PDF. MCQs retain their existing answer keys.
 
 Question reordering preserves rubrics. Changing a written question’s grading content clears its rubric and paper approval. Generated candidates never replace saved rubrics until a teacher saves or approves them.
+
+## Student answer evaluation
+
+Apply the migration and regenerate Prisma Client from `backend`, then restart the API and worker.
+
+~~~sh
+npm run db:migrate
+npm run db:generate
+npm run dev
+# In a separate backend terminal
+npm run worker:dev
+~~~
+
+Open a saved assessment, approve its written-question rubrics, and select **Submissions**. Add a student name and answers, save, then select **Evaluate answers**. Review and adjust criterion marks and feedback before selecting **Finalize marks**. Finalized submissions are read-only and offer a feedback PDF.
+
+MCQs are scored against the saved answer key. Written answers are sent to Gemini for suggestions, so configure `GEMINI_API_KEY` and review your school's student-data policies first. The app does not send the student-name field to Gemini. Each submission retains a snapshot of its assessment and approved rubrics.
+
+This local workspace has no user authentication or access controls. Add appropriate teacher access controls and data-retention procedures before using real student records in a shared deployment.
+
+## Publish assessments and review a class
+
+Apply the latest Prisma migration and regenerate the client from `backend` with `npm run db:migrate` and `npm run db:generate`. Restart the API, worker and frontend.
+
+1. Save a paper and approve any written-question rubrics.
+2. Open **Submissions** and select **Publish assessment**.
+3. Share the student link. Students enter their name and answers directly.
+4. Use **Evaluate all ready** or select individual rows. Review and finalize marks for each student from the dashboard.
+
+Published links use an immutable paper snapshot. Publishing a newer revision closes the previous link; existing submissions remain available. The dashboard refreshes incoming submissions and job statuses periodically. For classroom access, the frontend URL must be reachable by student devices.
+
+This is a local prototype without teacher or student accounts. Use fictional data until appropriate access controls and student-data policies are in place. Student names are self-reported.

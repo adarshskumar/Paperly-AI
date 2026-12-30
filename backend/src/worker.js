@@ -1,4 +1,6 @@
 import { Worker } from 'bullmq';
+import { evaluationQueueName, evaluationProducer, closeEvaluationProducer, reconcileEvaluations } from './queue/evaluationQueue.js';
+import { processEvaluation } from './jobs/processEvaluation.js';
 import { prisma } from './db/prisma.js';
 import { closeGenerationPublisher } from './realtime/generationEvents.js';
 import { processGeneration } from './jobs/processGeneration.js';
@@ -13,6 +15,8 @@ connection.on('error', error => console.error('Worker Redis:', error.message));
 
 // The worker listens for jobs in Redis. When a job arrives, it calls. Concurrency: 1 --> Only one job is processed at a time by this worker.
 const worker = new Worker(queueName, job => processGeneration(job.data.id), { connection, concurrency: 1 });
+const evaluationWorker = new Worker(evaluationQueueName, job => processEvaluation(job.data.id), { connection, concurrency: 1 });
+evaluationWorker.on('error', error => console.error('Evaluation worker:', error.message));
 const rubricWorker = new Worker(rubricQueueName, job => processRubrics(job.data.id), { connection, concurrency: 1 });
 rubricWorker.on('error', error => console.error('Rubric worker:', error.message));
 worker.on('error', error => console.error('Generation worker:', error.message));
@@ -27,6 +31,7 @@ async function reconcile() {
   try {
     await reconcileGenerations(generationProducer().queue);
     await reconcileRubrics(rubricProducer().queue);
+    await reconcileEvaluations(evaluationProducer().queue);
   } catch (error) {
     console.error('Generation reconciliation deferred:', error.message);
   } finally {
@@ -44,8 +49,10 @@ async function shutdown() {
   clearInterval(timer);
   await worker.close();
   await rubricWorker.close();
+  await evaluationWorker.close();
   await closeGenerationProducer();
   await closeRubricProducer();
+  await closeEvaluationProducer();
   await closeGenerationPublisher();
   await connection.quit();
   await prisma.$disconnect();

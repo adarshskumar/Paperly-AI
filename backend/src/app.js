@@ -1,4 +1,6 @@
 import express from 'express';
+import submissionRoutes from './routes/submissions.js';
+import publicationRoutes from './routes/publications.js';
 import { notifyGenerationChanged } from './realtime/generationEvents.js';
 import { GenerationError } from './services/gemini.js';
 import { requestGeneration, getJob, latestJob, publicJob } from './jobs/generationJobs.js';
@@ -13,7 +15,9 @@ import { rubricProducer, enqueueRubrics } from './queue/rubricQueue.js';
 import { prisma } from './db/prisma.js';
 
 const app = express();
-app.use(express.json({ limit: '256kb' }));
+app.use(express.json({ limit: '1mb' }));
+app.use('/api', submissionRoutes);
+app.use('/api', publicationRoutes);
 
 // Reject invalid assessment inputs before the route handler runs.
 function validAssessment(req, res, next) {

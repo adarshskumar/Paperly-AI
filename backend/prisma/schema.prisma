@@ -20,6 +20,8 @@ model AssessmentDraft {
   paper     QuestionPaper?
   generationJobs GenerationJob[]
   rubricJobs RubricJob[]
+  submissions StudentSubmission[]
+  publications AssessmentPublication[]
 
   @@map("assessment_drafts") 	// Maps the model to a database table
 }
@@ -115,4 +117,64 @@ model GenerationJob {
 
   @@index([assessmentId, createdAt])
   @@map("generation_jobs")
+}
+
+enum SubmissionStatus {
+  DRAFT
+  REVIEW
+  FINALIZED
+}
+
+model StudentSubmission {
+  id          String           @id @default(uuid()) @db.Uuid
+  assessmentId String          @map("assessment_id") @db.Uuid
+  assessment  AssessmentDraft  @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  studentName String           @map("student_name")
+  publicationId String?        @map("publication_id") @db.Uuid
+  publication AssessmentPublication? @relation(fields: [publicationId], references: [id], onDelete: SetNull)
+  submissionKey String?         @map("submission_key") @db.Uuid
+  snapshot    Json
+  answers     Json
+  suggestion  Json?
+  review      Json?
+  status      SubmissionStatus @default(DRAFT)
+  revision    Int              @default(1)
+  finalizedAt DateTime?        @map("finalized_at") @db.Timestamptz(6)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  jobs        EvaluationJob[]
+
+  @@unique([publicationId, submissionKey])
+  @@index([assessmentId, createdAt])
+  @@map("student_submissions")
+}
+
+model EvaluationJob {
+  id                 String           @id @default(uuid()) @db.Uuid
+  submissionId       String           @map("submission_id") @db.Uuid
+  submission         StudentSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  expectedRevision   Int              @map("expected_revision")
+  status             GenerationStatus @default(QUEUED)
+  stage              String           @default("waiting")
+  attempts           Int              @default(0)
+  attemptToken       String?          @map("attempt_token") @db.Uuid
+  message            String?
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([submissionId, createdAt])
+  @@map("evaluation_jobs")
+}
+
+model AssessmentPublication {
+  id           String          @id @default(uuid()) @db.Uuid
+  assessmentId String          @map("assessment_id") @db.Uuid
+  assessment   AssessmentDraft @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  snapshot     Json
+  closedAt     DateTime?       @map("closed_at") @db.Timestamptz(6)
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  submissions  StudentSubmission[]
+
+  @@index([assessmentId, createdAt])
+  @@map("assessment_publications")
 }
