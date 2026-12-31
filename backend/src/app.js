@@ -1,4 +1,5 @@
 import express from 'express';
+import teachingDocumentRoutes from './routes/teachingDocuments.js';
 import submissionRoutes from './routes/submissions.js';
 import publicationRoutes from './routes/publications.js';
 import csvImportRoutes from './routes/csvImports.js';
@@ -16,6 +17,7 @@ import { rubricProducer, enqueueRubrics } from './queue/rubricQueue.js';
 import { prisma } from './db/prisma.js';
 
 const app = express();
+app.use('/api', teachingDocumentRoutes);
 app.use(express.json({ limit: '2mb' }));
 app.use('/api', submissionRoutes);
 app.use('/api', publicationRoutes);

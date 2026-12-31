@@ -191,3 +191,16 @@ From **Submissions**, select **Import CSV**. Download the template or paste a UT
 Select **Validate and preview** to inspect row errors and repeated-name warnings. Fix all errors before importing. The import is atomic and retries of the same preview do not create duplicate submissions. Each file supports up to 500 student rows and 512 KB. Imported submissions appear as ready to evaluate.
 
 Apply the CSV migration with `npm run db:migrate` and regenerate the Prisma client with `npm run db:generate` from `backend` when updating another environment.
+
+### Milestone 10A — Teaching library
+
+The sidebar's **Teaching library** lets teachers upload, search, download, edit details and delete teaching documents. Supported formats are PDF, DOCX, TXT and Markdown, up to 50 MB per file. Title, subject and grade are required.
+
+After pulling the changes, run from `backend`:
+
+```sh
+npm run db:generate
+npm run db:migrate
+```
+
+Uploads use multipart/form-data. Files and metadata are stored in PostgreSQL. The library is currently shared across the workspace. Document extraction, embeddings and retrieval are planned for later milestones. Use non-sensitive teaching materials until account-level access is available.

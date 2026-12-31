@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { validateAssessment } from './validation.js';
 import { apiRequest, saveDraft, generatePaper, savePaperEdits, saveRubrics, getLatestGeneration } from './api.js';
 import QuestionPaper from './components/QuestionPaper.jsx';
+import TeachingLibrary from './components/TeachingLibrary.jsx';
 import WorkspaceSidebar from './components/WorkspaceSidebar.jsx';
 import SubmissionsWorkspace from './components/SubmissionsWorkspace.jsx';
 import { useGenerationProgress } from './hooks/useGenerationProgress.js';
@@ -34,6 +35,7 @@ export default function App({ socketFactory } = {}) {
   const [busy, setBusy] = useState(false);
   const [paper, setPaper] = useState(null);
   const [view, setView] = useState('overview');
+  const [libraryOpen, setLibraryOpen] = useState(false);
   const [paperDirty, setPaperDirty] = useState(false);
   const [rubricDirty, setRubricDirty] = useState(false);
   const [submissionDirty, setSubmissionDirty] = useState(false);
@@ -200,6 +202,7 @@ export default function App({ socketFactory } = {}) {
       setPollError('');
       setPaper(draft.paper);
       setView(draft.paper ? 'questions' : 'overview');
+      setLibraryOpen(false);
       setPaperDirty(false);
       setRubricDirty(false);
       setSubmissionDirty(false);
@@ -240,6 +243,7 @@ export default function App({ socketFactory } = {}) {
     setPaperDirty(false);
     setRubricDirty(false);
     setSubmissionDirty(false);
+    setLibraryOpen(false);
     setForm(emptyForm);
     setDraftId(null);
     selectInUrl(null);
@@ -264,9 +268,11 @@ export default function App({ socketFactory } = {}) {
   return (
     <div className="workspace-shell">
       <WorkspaceSidebar drafts={drafts} selectedId={draftId} error={listError}
-        busy={busy} onNew={newDraft} onOpen={openDraft} onRefresh={refreshDrafts} />
+        busy={busy} onNew={newDraft} onOpen={openDraft} onRefresh={refreshDrafts}
+        onLibrary={() => setLibraryOpen(true)} libraryActive={libraryOpen} />
       <main className="workspace-main">
-        <div className="workspace-content">
+        {libraryOpen && <div className="workspace-content"><TeachingLibrary onBack={() => setLibraryOpen(false)} /></div>}
+        <div hidden={libraryOpen} className="workspace-content">
           <header className="workspace-header">
             <p className="eyebrow">TEACHER WORKSPACE</p>
             <h1>{draftId ? (form.topic || 'Assessment workspace') : 'Create an assessment'}</h1>

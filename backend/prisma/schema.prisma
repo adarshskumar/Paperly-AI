@@ -197,3 +197,20 @@ model CsvImport {
   @@index([assessmentId, createdAt])
   @@map("csv_imports")
 }
+
+model TeachingDocument {
+  id           String   @id @default(uuid()) @db.Uuid
+  title        String
+  subject      String
+  grade        String
+  description  String   @default("")
+  fileName     String   @map("file_name")
+  mediaType    String   @map("media_type")
+  sizeBytes    Int      @map("size_bytes")
+  content      Bytes
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([createdAt])
+  @@map("teaching_documents")
+}

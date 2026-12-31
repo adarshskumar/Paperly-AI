@@ -13,7 +13,7 @@ function Icon({ name, className = '' }) {
     strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
 }
 
-export default function WorkspaceSidebar({ drafts, selectedId, error, busy, onNew, onOpen, onRefresh }) {
+export default function WorkspaceSidebar({ drafts, selectedId, error, busy, onNew, onOpen, onRefresh, onLibrary, libraryActive }) {
   const [search, setSearch] = useState('');
   const [expanded, setExpanded] = useState(false);
   const query = search.trim().toLowerCase();
@@ -34,6 +34,11 @@ export default function WorkspaceSidebar({ drafts, selectedId, error, busy, onNe
         <button type="button" className="new-assessment" disabled={busy}
           onClick={() => { onNew(); setExpanded(false); }}>
           <Icon name="plus" className="size-5" /> New assessment
+        </button>
+        <button type="button" className={libraryActive ? 'assessment-link selected mt-3' : 'assessment-link mt-3'}
+          aria-current={libraryActive ? 'page' : undefined}
+          onClick={() => { onLibrary?.(); setExpanded(false); }}>
+          <Icon name="file" className="size-5 shrink-0" /> Teaching library
         </button>
         <div className="sidebar-heading">
           <h2>Saved assessments</h2>

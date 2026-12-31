@@ -4,7 +4,7 @@ export async function apiRequest(path, options = {}) {
     ...options,
     headers: { 'Content-Type': 'application/json', ...options.headers }
   });
-  const data = await response.json();
+  const data = response.status === 204 ? {} : await response.json();
   if (!response.ok) throw new Error(data.message || 'The server could not complete the request.');
   return data;
 }
@@ -143,3 +143,20 @@ export function commitCsvImport(assessmentId, paperId, revision, importId, csv) 
   });
 }
 export const saveFile = savePdf;
+
+export function listTeachingDocuments() { return apiRequest('/teaching-documents'); }
+export async function uploadTeachingDocument(metadata, file) {
+  const body = new FormData();
+  for (const [key, value] of Object.entries(metadata)) body.append(key, value);
+  body.append('file', file);
+  const response = await fetch('/api/teaching-documents', { method: 'POST', body });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || 'Could not upload the document.');
+  return data;
+}
+export function updateTeachingDocument(id, metadata) {
+  return apiRequest('/teaching-documents/' + id, { method: 'PUT', body: JSON.stringify(metadata) });
+}
+export function deleteTeachingDocument(id) {
+  return apiRequest('/teaching-documents/' + id, { method: 'DELETE' });
+}
