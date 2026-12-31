@@ -134,3 +134,22 @@
   .class-dashboard input[type="checkbox"] { @apply size-4 accent-teal-700; }
   .dashboard-back { @apply my-4; }
 }
+
+@layer components {
+  .csv-entry { @apply mt-5; }
+  .csv-entry > button, .csv-panel button:not(.btn-primary) {
+    @apply rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50;
+  }
+  .csv-panel { @apply mt-3 space-y-4 rounded-2xl border border-slate-200 bg-slate-50/50 p-4 sm:p-5; }
+  .csv-panel h3, .csv-preview h4 { @apply font-bold text-slate-950; }
+  .csv-panel h3 { @apply text-lg; }
+  .csv-panel textarea, .csv-panel input { @apply w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm; }
+  .csv-guide, .csv-row details { @apply text-sm text-slate-600; }
+  .csv-guide summary, .csv-row summary { @apply cursor-pointer font-semibold text-teal-800; }
+  .csv-guide ol { @apply my-2 list-decimal space-y-2 pl-5; }
+  .csv-preview { @apply space-y-3 rounded-xl border border-slate-200 bg-white p-4; }
+  .csv-preview-rows { @apply max-h-80 space-y-2 overflow-y-auto; }
+  .csv-row { @apply space-y-1 rounded-lg border border-slate-200 p-3 text-sm; }
+  .csv-row details p { @apply whitespace-pre-wrap break-words; }
+  .csv-warning { @apply text-sm text-amber-800; }
+}

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { getPublication, publishPaper, closePublication, bulkEvaluate } from '../api.js';
+import CsvImportPanel from './CsvImportPanel.jsx';
 
 const working = job => job && ['QUEUED', 'RUNNING', 'RETRYING'].includes(job.status);
 const displayStatus = row => working(row.job) ? 'Evaluating'
@@ -68,6 +69,7 @@ function PublicationPanel({ assessmentId, paper, blocked, active }) {
 }
 
 export default function ClassDashboard({ assessmentId, paper, blocked, active, list, listError, onOpen, onNew, onRefresh }) {
+  const [showImport, setShowImport] = useState(false);
   const [filter, setFilter] = useState('all');
   const [selected, setSelected] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -105,6 +107,12 @@ export default function ClassDashboard({ assessmentId, paper, blocked, active, l
   }
   return <>
     <PublicationPanel assessmentId={assessmentId} paper={paper} blocked={blocked} active={active} />
+    <section className="csv-entry">
+      <button type="button" aria-expanded={showImport} onClick={() => setShowImport(!showImport)}>
+        {showImport ? 'Hide CSV import' : 'Import CSV'}
+      </button>
+      {showImport && <CsvImportPanel assessmentId={assessmentId} paper={paper} blocked={blocked} onImported={onRefresh} />}
+    </section>
     <section className="class-dashboard">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><p className="eyebrow">CLASS REVIEW</p><h3>Submission dashboard</h3>

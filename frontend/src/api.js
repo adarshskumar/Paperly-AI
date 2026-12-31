@@ -131,3 +131,15 @@ export function submitPublishedPaper(id, submissionKey, studentName, answers) {
     method: 'POST', body: JSON.stringify({ submissionKey, studentName, answers })
   });
 }
+
+export function previewCsvImport(assessmentId, paperId, revision, csv) {
+  return apiRequest('/assessments/' + assessmentId + '/csv-import/preview', {
+    method: 'POST', body: JSON.stringify({ paperId, revision, csv })
+  });
+}
+export function commitCsvImport(assessmentId, paperId, revision, importId, csv) {
+  return apiRequest('/assessments/' + assessmentId + '/csv-import', {
+    method: 'POST', body: JSON.stringify({ paperId, revision, importId, csv })
+  });
+}
+export const saveFile = savePdf;

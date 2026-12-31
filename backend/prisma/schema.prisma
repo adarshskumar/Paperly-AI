@@ -22,6 +22,7 @@ model AssessmentDraft {
   rubricJobs RubricJob[]
   submissions StudentSubmission[]
   publications AssessmentPublication[]
+  csvImports CsvImport[]
 
   @@map("assessment_drafts") 	// Maps the model to a database table
 }
@@ -130,6 +131,8 @@ model StudentSubmission {
   assessmentId String          @map("assessment_id") @db.Uuid
   assessment  AssessmentDraft  @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
   studentName String           @map("student_name")
+  csvImportId String? @map("csv_import_id") @db.Uuid
+  csvImport CsvImport? @relation(fields: [csvImportId], references: [id], onDelete: SetNull)
   publicationId String?        @map("publication_id") @db.Uuid
   publication AssessmentPublication? @relation(fields: [publicationId], references: [id], onDelete: SetNull)
   submissionKey String?         @map("submission_key") @db.Uuid
@@ -144,6 +147,7 @@ model StudentSubmission {
   updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
   jobs        EvaluationJob[]
 
+  @@index([csvImportId])
   @@unique([publicationId, submissionKey])
   @@index([assessmentId, createdAt])
   @@map("student_submissions")
@@ -177,4 +181,19 @@ model AssessmentPublication {
 
   @@index([assessmentId, createdAt])
   @@map("assessment_publications")
+}
+
+model CsvImport {
+  id           String              @id @db.Uuid
+  assessmentId String              @map("assessment_id") @db.Uuid
+  assessment   AssessmentDraft     @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  paperId      String              @map("paper_id") @db.Uuid
+  revision     Int
+  fingerprint  String
+  rowCount     Int                 @map("row_count")
+  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  submissions  StudentSubmission[]
+
+  @@index([assessmentId, createdAt])
+  @@map("csv_imports")
 }

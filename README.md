@@ -183,3 +183,11 @@ Apply the latest Prisma migration and regenerate the client from `backend` with 
 Published links use an immutable paper snapshot. Publishing a newer revision closes the previous link; existing submissions remain available. The dashboard refreshes incoming submissions and job statuses periodically. For classroom access, the frontend URL must be reachable by student devices.
 
 This is a local prototype without teacher or student accounts. Use fictional data until appropriate access controls and student-data policies are in place. Student names are self-reported.
+
+## CSV student import
+
+From **Submissions**, select **Import CSV**. Download the template or paste a UTF-8 CSV. The header must contain `student_name` and one column per question (`Q1`, `Q2`, etc.). Columns can be reordered. MCQs accept A–D or exact option text. Blank answers are allowed, but each row needs a student name and at least one answer.
+
+Select **Validate and preview** to inspect row errors and repeated-name warnings. Fix all errors before importing. The import is atomic and retries of the same preview do not create duplicate submissions. Each file supports up to 500 student rows and 512 KB. Imported submissions appear as ready to evaluate.
+
+Apply the CSV migration with `npm run db:migrate` and regenerate the Prisma client with `npm run db:generate` from `backend` when updating another environment.
